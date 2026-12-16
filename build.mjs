@@ -139,6 +139,25 @@ function rehypeRelativeUrls({ sourceFile, assets }) {
   };
 }
 
+// A paragraph holding nothing but one image becomes a centered <figure>.
+// The markdown title (`![alt](src "Caption")`) becomes the <figcaption>.
+function rehypeFigures() {
+  return (tree) => {
+    visit(tree, "element", (node, index, parent) => {
+      if (node.tagName !== "p" || !parent) return;
+      const kids = node.children.filter((c) => !(c.type === "text" && !c.value.trim()));
+      if (kids.length !== 1 || kids[0].type !== "element" || kids[0].tagName !== "img") return;
+      const img = kids[0];
+      const caption = img.properties.title;
+      delete img.properties.title;
+      const children = [img];
+      if (caption) children.push({ type: "element", tagName: "figcaption", properties: {}, children: [{ type: "text", value: String(caption) }] });
+      parent.children[index] = { type: "element", tagName: "figure", properties: {}, children };
+      return SKIP;
+    });
+  };
+}
+
 // ```mermaid blocks are rendered client-side.
 function rehypeMermaid() {
   return (tree, file) => {
@@ -188,6 +207,7 @@ async function renderMarkdown(src, sourceFile, assets) {
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
     .use(rehypeRelativeUrls, { sourceFile, assets })
+    .use(rehypeFigures)
     .use(rehypeMermaid)
     .use(rehypeKatex, { strict: false })
     .use(rehypeShiki, shikiOptions)
@@ -272,6 +292,7 @@ function layout(config, { title, description, body, mermaid = false, katex = tru
 <meta name="author" content="${escapeHtml(config.author)}">
 <link rel="alternate" type="application/rss+xml" title="${escapeHtml(config.title)}" href="/feed.xml">
 <script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" href="/assets/fonts/LM-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;1,400&display=swap">
