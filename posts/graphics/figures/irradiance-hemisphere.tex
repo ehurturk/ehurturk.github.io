@@ -1,0 +1,98 @@
+% Figure 2 of ~/Dev/Projects/latex-figures.tex (lines 182-254)
+\documentclass[tikz, border=12pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc, backgrounds}
+
+% Clean publication palette
+\definecolor{incColor}{RGB}{20, 108, 168}     % Blue: Incident (L_i)
+\definecolor{extColor}{RGB}{192, 57, 43}      % Red: Exitant (L_o)
+\definecolor{photonColor}{RGB}{214, 122, 12}  % Amber: Physical photon direction
+\definecolor{glassFill}{RGB}{214, 240, 248}   % Translucent glass surface
+\definecolor{glassEdge}{RGB}{90, 155, 178}
+\definecolor{sunFill}{RGB}{250, 200, 45}
+\definecolor{topTint}{RGB}{236, 246, 252}
+\definecolor{botTint}{RGB}{244, 244, 246}
+
+% % Soft radial shading for the translucent 3D hemisphere
+\pgfdeclareradialshading{hemisphere}{\pgfpoint{10bp}{-8bp}}{%
+    color(0bp)=(white);
+    color(22bp)=(gray!6);
+    color(38bp)=(gray!17);
+    color(50bp)=(gray!28)
+}
+
+\begin{document}
+\begin{tikzpicture}[
+    % Remove the next two lines if you want a transparent background
+    show background rectangle,
+    background rectangle/.style={fill=white, rounded corners=6pt},
+    inner frame sep=10pt,
+    vec/.style={-{Stealth[length=3.2mm, width=2.0mm, inset=1.0mm]}, line width=0.95pt, black!88}
+]
+
+\def\R{2.4}   % Hemisphere radius
+\def\ry{0.76} % Perspective foreshortening of base ellipse
+
+% ============================================================
+% 1. SURFACE PLANE (drawn first so back edge softly dims behind dome)
+% ============================================================
+\draw[black!85, line width=0.75pt]
+    (-4.2, -0.92) -- (3.2, -0.92) -- (4.2, 0.88) -- (-3.2, 0.88) -- cycle;
+
+% ============================================================
+% 2. SOFT CAST SHADOW OF omega ON THE PLANE
+% ============================================================
+\foreach \w/\op in {3.4pt/0.04, 2.4pt/0.07, 1.5pt/0.11, 0.8pt/0.15} {
+    \draw[-{Stealth[length=2.2mm, width=1.6mm]}, black, line width=\w, opacity=\op, line cap=round]
+        (0,0) -- (1.05, 0.34);
+}
+
+% ============================================================
+% 3. TRANSLUCENT UPPER HEMISPHERE & BASE ELLIPSE
+% ============================================================
+\shade[shading=hemisphere, opacity=0.68]
+    (-\R, 0)
+    arc[start angle=180, end angle=0, radius=\R]
+    arc[start angle=0, end angle=-180, x radius=\R, y radius=\ry]
+    -- cycle;
+
+% Subtle outer dome highlight/contour (optional, very faint like PBRT)
+\draw[gray!28, line width=0.4pt]
+    (-\R, 0) arc[start angle=180, end angle=0, radius=\R];
+
+% Crisp base ellipse resting on the plane
+\draw[black!78, line width=0.75pt]
+    (0,0) ellipse[x radius=\R, y radius=\ry];
+
+% ============================================================
+% 4. POINT p, NORMAL n, INCIDENT DIRECTION omega, AND LABELS
+% ============================================================
+% Surface normal n
+\draw[vec] (0,0) -- (0, 2.34);
+\node[font=\normalsize, black!90] at (0.24, 2.06) {$\mathbf{n}$};
+
+% Incident direction vector omega
+\draw[vec] (0,0) -- (1.18, 1.72);
+\node[font=\normalsize, black!90] at (1.30, 1.42) {$\omega$};
+
+% Point p at origin
+\fill[black!88] (0,0) circle (2.0pt);
+\node[font=\normalsize, black!90] at (0.22, -0.26) {$\mathrm{p}$};
+
+% Incident radiance label above the hemisphere
+\node[font=\normalsize, black!90] at (1.36, 2.48) {$L_{\mathrm{i}}(\mathrm{p}, \omega)$};
+
+% ============================================================
+% OPTIONAL ANNOTATIONS FOR OBSIDIAN NOTES (uncomment to include)
+% ============================================================
+% % Angle theta between n and omega:
+% \draw[black!65, thin] (0, 0.78) arc[start angle=90, end angle=55.5, radius=0.78];
+% \node[font=\footnotesize, black!80] at (72:1.02) {$\theta$};
+%
+% % Irradiance integral equation below the figure:
+% \node[font=\small, black!85] at (0, -1.52) {%
+%     $E(\mathrm{p}) = \displaystyle\int_{\mathcal{H}^2(\mathbf{n})} L_{\mathrm{i}}(\mathrm{p}, \omega)\,|\cos\theta|\,\mathrm{d}\omega$
+% };
+
+\end{tikzpicture}
+\end{document}

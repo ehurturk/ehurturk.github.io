@@ -1,0 +1,150 @@
+% Figure 3 of ~/Dev/Projects/latex-figures.tex (lines 273-394)
+\documentclass[tikz, border=12pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc, backgrounds}
+
+% Clean publication palette
+\definecolor{incColor}{RGB}{20, 108, 168}     % Blue: Incident (L_i)
+\definecolor{extColor}{RGB}{192, 57, 43}      % Red: Exitant (L_o)
+\definecolor{photonColor}{RGB}{214, 122, 12}  % Amber: Physical photon direction
+\definecolor{glassFill}{RGB}{214, 240, 248}   % Translucent glass surface
+\definecolor{glassEdge}{RGB}{90, 155, 178}
+\definecolor{sunFill}{RGB}{250, 200, 45}
+\definecolor{topTint}{RGB}{236, 246, 252}
+\definecolor{botTint}{RGB}{244, 244, 246}
+\usetikzlibrary{arrows.meta, backgrounds, shapes.geometric}
+
+\definecolor{sunYellow}{RGB}{252, 214, 30}
+
+% % Soft radial shading for the translucent 3D hemisphere
+\pgfdeclareradialshading{hemisphere}{\pgfpoint{10bp}{-8bp}}{%
+    color(0bp)=(white);
+    color(22bp)=(gray!6);
+    color(38bp)=(gray!17);
+    color(50bp)=(gray!28)
+}
+
+\begin{document}
+\begin{tikzpicture}[
+    % Remove the next two lines if you prefer a transparent background
+    show background rectangle,
+    background rectangle/.style={fill=white, rounded corners=6pt},
+    inner frame sep=10pt,
+    vec/.style={-{Stealth[length=3.2mm, width=2.0mm, inset=1.0mm]}, line width=1.0pt, black!85}
+]
+
+\def\R{2.4}   % Hemisphere radius
+\def\ry{0.72} % Perspective foreshortening of base ellipse
+
+% ============================================================
+% 1. SOFT DROP SHADOW & SURFACE PLANE
+% ============================================================
+\foreach \s/\op in {0.20/0.03, 0.15/0.04, 0.10/0.05, 0.06/0.07} {
+    \fill[black, opacity=\op]
+        (-4.18+\s, -0.82-\s) -- (3.32+\s, -0.82-\s)
+        -- (4.38+\s, 0.88-\s) -- (-3.12+\s, 0.88-\s) -- cycle;
+}
+
+% Surface plane (white fill masks shadow underneath; black border)
+\filldraw[fill=white, draw=black!85, line width=0.8pt]
+    (-4.18, -0.82) -- (3.32, -0.82) -- (4.38, 0.88) -- (-3.12, 0.88) -- cycle;
+
+% ============================================================
+% 2. SOFT CAST SHADOWS OF omega_o AND omega_i ON THE PLANE
+% ============================================================
+\foreach \w/\op in {3.4pt/0.04, 2.4pt/0.07, 1.5pt/0.11, 0.8pt/0.14} {
+    \draw[-{Stealth[length=2.2mm, width=1.6mm]}, black, line width=\w, opacity=\op, line cap=round]
+        (0,0) -- (-1.45, 0.36);
+    \draw[-{Stealth[length=2.2mm, width=1.6mm]}, black, line width=\w, opacity=\op, line cap=round]
+        (0,0) -- (1.02, 0.34);
+}
+
+% ============================================================
+% 3. TRANSLUCENT UPPER HEMISPHERE & BASE ELLIPSE
+% ============================================================
+\shade[shading=hemisphere, opacity=0.68]
+    (-\R, 0)
+    arc[start angle=180, end angle=0, radius=\R]
+    arc[start angle=0, end angle=-180, x radius=\R, y radius=\ry]
+    -- cycle;
+
+% Subtle dome contour
+\draw[gray!28, line width=0.4pt]
+    (-\R, 0) arc[start angle=180, end angle=0, radius=\R];
+
+% Crisp base ellipse resting on the plane
+\draw[black!78, line width=0.8pt]
+    (0,0) ellipse[x radius=\R, y radius=\ry];
+
+% ============================================================
+% 4. VECTORS (n, omega_o, omega_i) & ORIGIN POINT
+% ============================================================
+% Surface normal n
+\draw[vec] (0,0) -- (0, 2.30);
+\node[font=\large, black!85] at (0.24, 1.98) {$\mathbf{n}$};
+
+% Outgoing direction omega_o (pointing toward eye)
+\draw[vec] (0,0) -- (-1.56, 1.30);
+\node[font=\large, black!85] at (-1.12, 1.38) {$\omega_{\mathrm{o}}$};
+
+% Incident direction omega_i (pointing toward light source)
+\draw[vec] (0,0) -- (1.14, 1.66);
+\node[font=\large, black!85] at (1.34, 1.38) {$\omega_{\mathrm{i}}$};
+
+% Small shaded origin point on the surface
+\shade[ball color=gray!65!black] (0,0) circle (2.2pt);
+
+% ============================================================
+% 5. PROFILE EYE ICON (UPPER-LEFT, LOOKING AT ORIGIN)
+% ============================================================
+\begin{scope}[shift={(-2.90, 2.22)}, rotate=-38, scale=0.95]
+    % Exact interior eye wedge bounded by lids and eyeball arc
+    \begin{scope}
+        \clip (-0.65, 0)
+            .. controls (-0.20, 0.128) .. (0.237, 0.363)
+            arc[start angle=56.9, end angle=-56.9, radius=0.434]
+            .. controls (-0.20, -0.128) .. (-0.65, 0) -- cycle;
+        % Gray eye wedge shading
+        \fill[gray!34] (-0.7, -0.5) rectangle (0.6, 0.5);
+        % White cornea/sclera crescent at front
+        \fill[white] (0.37, 0) circle (0.26);
+        % Dark pupil
+        \fill[black!85] (0.31, 0) ellipse[x radius=0.072, y radius=0.098];
+    \end{scope}
+
+    % Crisp outlines: upper lid, lower lid (with slight overhang), and eyeball arc
+    \draw[black!82, line width=1.25pt, line cap=round, line join=round]
+        (-0.65, 0) .. controls (-0.12, 0.15) .. (0.39, 0.45);
+    \draw[black!82, line width=1.25pt, line cap=round, line join=round]
+        (-0.65, 0) .. controls (-0.12, -0.15) .. (0.39, -0.45);
+    \draw[black!82, line width=1.2pt]
+        (0.237, 0.363) arc[start angle=56.9, end angle=-56.9, radius=0.434];
+\end{scope}
+
+% ============================================================
+% 6. SUN ICON (UPPER-RIGHT)
+% ============================================================
+\node[
+    star,
+    star points=24,
+    star point ratio=1.36,
+    minimum size=0.86cm,
+    inner sep=0pt,
+    fill=sunYellow,
+    draw=black!80,
+    line width=0.55pt
+] at (2.02, 2.74) {};
+
+% ============================================================
+% OPTIONAL ANNOTATIONS FOR OBSIDIAN NOTES (uncomment to include)
+% ============================================================
+% % Point label p:
+% \node[font=\normalsize, black!85] at (0, -0.28) {$\mathrm{p}$};
+%
+% % BRDF / Reflection equation caption below the figure:
+% \node[font=\small, black!85] at (0, -1.42) {%
+%     $L_{\mathrm{o}}(\mathrm{p}, \omega_{\mathrm{o}}) = \displaystyle\int_{\mathcal{H}^2(\mathbf{n})} f_{\mathrm{r}}(\mathrm{p}, \omega_{\mathrm{o}}, \omega_{\mathrm{i}})\,L_{\mathrm{i}}(\mathrm{p}, \omega_{\mathrm{i}})\,|\cos\theta_{\mathrm{i}}|\,\mathrm{d}\omega_{\mathrm{i}}$
+% };
+
+\end{tikzpicture}
+\end{document}

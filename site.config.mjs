@@ -9,13 +9,25 @@
 //                  else the file's mtime (untracked files)
 //   description -> `description` below (optional)
 //   draft       -> drafts are built by `npm run dev` but not by `npm run build`
+//   tags        -> list of tag names, used for filtering on the index pages
+//   aliases     -> other names [[wiki links]] may use for this post
+//
+// Sections are the top-level folders of posts/ (posts/<section>/...). Each gets
+// a page at /<section>/; `sections` below sets their display names and order.
 
 export default {
   title: "Emir Hurturk",
-  description: "Emir Hurturk's blog on systems, compilers and software engineering.",
+  description: "Emir Hurturk's blog on systems, compilers, mathematics and computer graphics.",
   author: "Emir Hurturk",
   url: "https://ehurturk.github.io",
   github: "https://github.com/ehurturk",
+
+  sections: {
+    maths: { title: "Mathematics" },
+    graphics: { title: "Computer Graphics" },
+    systems: { title: "Systems" },
+    compilers: { title: "Compilers" },
+  },
 
   posts: {
     "compilers/wacc-compiler": {
@@ -37,6 +49,23 @@ export default {
     "systems/nvme/page-pooling": {
       date: "2026-11-15",
       description: "Start of the NVMe series. Walkthrough of implementing a really simple page allocator."
-    }
+    },
+    "maths/differentiable-geometry": {
+      title: "Differentiable Geometry",
+      date: "2026-11-21",
+    },
+    "graphics/path-replay-backpropagation": {
+      title: "Paper Notes - Path Replay Backpropagation",
+      date: "2026-12-02",
+      tags: ["Paper Review & Notes"],
+    },
+    "graphics/radiometry": {
+      title: "Introduction to Radiometry & Surface Reflection",
+      date: "2026-12-15",
+    },
+    "maths/monte-carlo-integration": {
+      title: "Notes on Monte Carlo Integration",
+      date: "2026-12-19",
+    },
   },
 };

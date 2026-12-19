@@ -1,0 +1,169 @@
+% Figure 1 of ~/Dev/Projects/latex-figures.tex (lines 16-167)
+\documentclass[tikz, border=12pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc, backgrounds}
+
+% Clean publication palette
+\definecolor{incColor}{RGB}{20, 108, 168}     % Blue: Incident (L_i)
+\definecolor{extColor}{RGB}{192, 57, 43}      % Red: Exitant (L_o)
+\definecolor{photonColor}{RGB}{214, 122, 12}  % Amber: Physical photon direction
+\definecolor{glassFill}{RGB}{214, 240, 248}   % Translucent glass surface
+\definecolor{glassEdge}{RGB}{90, 155, 178}
+\definecolor{sunFill}{RGB}{250, 200, 45}
+\definecolor{topTint}{RGB}{236, 246, 252}
+\definecolor{botTint}{RGB}{244, 244, 246}
+
+\begin{document}
+\begin{tikzpicture}[
+    % Remove the next two lines if you prefer a transparent background
+    show background rectangle,
+    background rectangle/.style={fill=white, rounded corners=6pt},
+    inner frame sep=10pt,
+    vec/.style={-{Stealth[length=2.8mm, width=2mm]}, very thick},
+    photon/.style={-{Stealth[length=2.4mm, width=1.8mm]}, thick, dashed, photonColor},
+    callout/.style={
+        font=\footnotesize,
+        inner sep=5pt,
+        rounded corners=3pt,
+        draw=gray!35,
+        fill=white
+    }
+]
+
+\def\R{2.6} % Unit sphere radius (||omega|| = 1)
+
+% ============================================================
+% 1. HEMISPHERE SHADING & UNIT SPHERE S^2
+% ============================================================
+\fill[topTint] (0,0) -- (\R,0) arc[start angle=0, end angle=180, radius=\R] -- cycle;
+\fill[botTint] (0,0) -- (-\R,0) arc[start angle=180, end angle=360, radius=\R] -- cycle;
+
+% Differential solid angle cone (d\omega) around \omega_2
+\fill[extColor, opacity=0.14] (0,0) -- (36:\R) arc[start angle=36, end angle=48, radius=\R] -- cycle;
+\draw[extColor, ultra thick] (36:\R) arc[start angle=36, end angle=48, radius=\R];
+\node[extColor, font=\small] at (52:\R+0.34) {$\mathrm{d}\omega$};
+
+% Dashed unit sphere outline
+\draw[gray!70, dashed, thick] (0,0) circle (\R);
+\node[gray!70!black, font=\scriptsize] at (0, -\R-0.32) {Unit sphere $S^2$ ($\|\omega\| = 1$)};
+
+% ============================================================
+% 2. GLASS TABLE SURFACE & NORMAL n_p
+% ============================================================
+\fill[glassFill, opacity=0.85] (-6.9, -0.15) rectangle (6.9, 0.15);
+\draw[glassEdge, thick] (-6.9, 0.15) -- (6.9, 0.15);
+\draw[glassEdge, thick] (-6.9, -0.15) -- (6.9, -0.15);
+\node[glassEdge!85!black, font=\scriptsize\itshape, anchor=east] at (6.85, 0.34) {Glass table surface};
+
+% Surface normal n_p (unit length R)
+\draw[vec, black] (0,0) -- (0,\R) node[above=2pt, font=\normalsize] {$\mathbf{n}_{\mathrm{p}}$};
+
+% Acute angle theta between n_p and omega_1
+\draw[black!70, thin] (0, 0.85) arc[start angle=90, end angle=138, radius=0.85];
+\node[black!80, font=\footnotesize] at (114:1.12) {$\theta$};
+
+% ============================================================
+% 3. FOUR RADIANCE VECTORS (omega) & PHYSICAL PHOTON RAYS
+% ============================================================
+
+% --- CASE 1 (Top-Left): Sunlight arriving (L_i, omega . n_p > 0) ---
+\draw[vec, incColor] (0,0) -- (138:\R);
+\node[incColor, font=\normalsize] at ($(138:1.65) + (48:0.32)$) {$\omega_1$};
+\draw[photon] ($(138:3.65) + (228:0.24)$) -- ($(138:0.55) + (228:0.24)$);
+% \node[photonColor, font=\scriptsize\itshape, rotate=-42] at ($(138:2.15) + (228:0.48)$) {photons};
+
+% Sun icon
+\begin{scope}[shift={(138:4.35)}]
+    \foreach \a in {0,45,...,315} {
+        \draw[photonColor, thick] (\a:0.30) -- (\a:0.46);
+    }
+    \fill[sunFill, draw=photonColor, thick] (0,0) circle (0.23);
+\end{scope}
+
+% --- CASE 2 (Top-Right): Reflected glare to eye (L_o, omega . n_p > 0) ---
+\draw[vec, extColor] (0,0) -- (42:\R);
+\node[extColor, font=\normalsize] at ($(42:1.65) + (132:0.32)$) {$\omega_2$};
+\draw[photon] ($(42:0.55) + (-48:0.24)$) -- ($(42:3.65) + (-48:0.24)$);
+
+% Eye icon (facing back toward p)
+\begin{scope}[shift={(42:4.35)}, rotate=42]
+    \draw[black!85, thick, line cap=round] (0.34, 0) to[bend right=15] (-0.28, 0.25);
+    \draw[black!85, thick, line cap=round] (0.34, 0) to[bend left=15] (-0.28, -0.25);
+    \draw[black!85, thick] (-0.16, 0.20) to[bend right=28] (-0.16, -0.20);
+    \fill[black!85] (-0.17, 0) ellipse (0.06 and 0.11);
+\end{scope}
+
+% --- CASE 3 (Bottom-Left): Lamp under table (L_i, omega . n_p < 0) ---
+\draw[vec, incColor] (0,0) -- (225:\R);
+\node[incColor, font=\normalsize] at ($(225:1.65) + (315:0.32)$) {$\omega_3$};
+\draw[photon] ($(225:3.60) + (135:0.24)$) -- ($(225:0.55) + (135:0.24)$);
+
+% Under-table lamp icon (aimed up-right toward p)
+\begin{scope}[shift={(225:4.25)}, rotate=45]
+    \fill[gray!55, draw=gray!80!black, thick] (-0.42, -0.10) rectangle (-0.21, 0.10);
+    \fill[sunFill!65, draw=photonColor, thick] (0,0) circle (0.22);
+    \foreach \a in {-40,-15,15,40} {
+        \draw[photonColor, thick] (\a:0.29) -- (\a:0.44);
+    }
+\end{scope}
+
+% --- CASE 4 (Bottom-Right): Refracted ray to floor (L_o, omega . n_p < 0) ---
+\draw[vec, extColor] (0,0) -- (312:\R);
+\node[extColor, font=\normalsize] at ($(312:1.65) + (222:0.32)$) {$\omega_4$};
+\draw[photon] ($(312:0.55) + (42:0.24)$) -- ($(312:3.85) + (42:0.24)$);
+
+% Floor line with crisp vector hatching
+% \draw[gray!75!black, very thick] (2.05, -3.35) -- (3.85, -3.35);
+% \foreach \x in {2.15, 2.35, ..., 3.75} {
+%     \draw[gray!60, thin] (\x, -3.35) -- (\x-0.14, -3.52);
+% }
+% \node[gray!70!black, font=\scriptsize, anchor=west] at (3.92, -3.35) {Floor};
+
+% Point p on surface (drawn last so it sits cleanly on top of arrow tails)
+\fill[black] (0,0) circle (2.2pt);
+\node[font=\normalsize, fill=white, fill opacity=0.8, text opacity=1, inner sep=1pt] at (0, -0.46) {$\mathrm{p}$};
+
+% ============================================================
+% 4. QUADRANT CALLOUT BOXES
+% ============================================================
+\node[callout, align=left, anchor=east] at (-3.85, 1.50) {
+    \textbf{\color{incColor}1. Sunlight (Incident)}\\[2pt]
+    $L_{\mathrm{i}}(\mathrm{p}, \omega_1), \quad \omega_1 \cdot \mathbf{n}_{\mathrm{p}} > 0$
+    % \scriptsize\textit{$\omega_1$ points up; photons go down}
+};
+
+\node[callout, align=left, anchor=west] at (3.85, 1.50) {
+    \textbf{\color{extColor}2. Reflected Glare (Exitant)}\\[2pt]
+    $L_{\mathrm{o}}(\mathrm{p}, \omega_2), \quad \omega_2 \cdot \mathbf{n}_{\mathrm{p}} > 0$
+    % \scriptsize\textit{$\omega_2$ and photons both go up}
+};
+
+\node[callout, align=left, anchor=east] at (-3.85, -1.50) {
+    \textbf{\color{incColor}3. Under-Table Lamp (Incident)}\\[2pt]
+    $L_{\mathrm{i}}(\mathrm{p}, \omega_3), \quad \omega_3 \cdot \mathbf{n}_{\mathrm{p}} < 0$
+    % \scriptsize\textit{$\omega_3$ points down; photons go up}
+};
+
+\node[callout, align=left, anchor=west] at (3.85, -1.50) {
+    \textbf{\color{extColor}4. Refracted Ray (Exitant)}\\[2pt]
+    $L_{\mathrm{o}}(\mathrm{p}, \omega_4), \quad \omega_4 \cdot \mathbf{n}_{\mathrm{p}} < 0$
+    % \scriptsize\textit{$\omega_4$ and photons both go down}
+};
+
+% ============================================================
+% 5. HEADERS & LEGEND
+% ============================================================
+\node[font=\small\bfseries, incColor] at (-4.3, 4.45) {Incident Radiance ($L_{\mathrm{i}}$): \normalfont\footnotesize\textit{photons arriving at $\mathrm{p}$}};
+\node[font=\small\bfseries, extColor] at (4.3, 4.45) {Exitant Radiance ($L_{\mathrm{o}}$): \normalfont\footnotesize\textit{photons leaving $\mathrm{p}$}};
+
+\node[font=\footnotesize, fill=topTint, draw=glassEdge!60, rounded corners=3pt, inner sep=4pt] at (0, 3.62) {
+    \textbf{Top Hemisphere:} $\omega \cdot \mathbf{n}_{\mathrm{p}} > 0$ ($\theta < 90^\circ$, $L^+$ side)
+};
+
+\node[font=\footnotesize, fill=botTint, draw=gray!50, rounded corners=3pt, inner sep=4pt] at (0, -3.95) {
+    \textbf{Bottom Hemisphere:} $\omega \cdot \mathbf{n}_{\mathrm{p}} < 0$ ($\theta > 90^\circ$, $L^-$ side)
+};
+
+
+\end{tikzpicture}
+\end{document}
