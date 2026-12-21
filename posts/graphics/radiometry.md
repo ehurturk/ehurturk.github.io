@@ -179,3 +179,5 @@ and we can then integrate it over the sphere of incident directions around $p$ t
 $$
 L_{o}(p, \omega_{o}) = \int_{S^2}f(p, \omega_{o}, \omega_{i}) \ L_{i}(p, \omega_{i})\  |\cos \theta_{i}| \ d \omega_{i}
 $$
+This is the part of the rendering equation, without the static radiance emitted part.
+

@@ -66,6 +66,15 @@ export default {
     "maths/monte-carlo-integration": {
       title: "Notes on Monte Carlo Integration",
       date: "2026-12-19",
+      aliases: ["Monte Carlo Integration & (Differentiable) Rendering"],
+    },
+    "graphics/rendering-equation": {
+      title: "Rendering Equation & Convergence Analysis",
+      date: "2026-12-21",
+    },
+    "graphics/ray-tracing-vs-path-tracing": {
+      title: "Ray Tracing vs Path Tracing",
+      date: "2026-12-21",
     },
   },
 };

@@ -1059,6 +1059,322 @@
     draw();
   }
 
+  // ------------------------------------------------------------- call tree
+  // Path replay backpropagation: primal(N) is a chain of N ray traces, while
+  // diff(N) calls diff(N-1) *and* primal(N-1), giving N(N+1)/2 ray traces.
+  function callTree(host) {
+    const W = 640, H = 290;
+    const fig = figure(host, { width: W, height: H });
+    const svg = fig.svg;
+    const st = { N: 5 };
+    const edges = el("g", { fill: "none", "stroke-width": 1.1 }, svg);
+    const nodes = el("g", {}, svg);
+    const cnt = el("g", {}, svg);
+    fig.label("\\texttt{primal}(N)").at(80, 18).color(INC);
+    fig.label("\\texttt{diff}(N)").at(200, 18).color(EXT);
+    const out = fig.readout();
+
+    function node(x, y, d, color, filled) {
+      el("circle", { cx: x, cy: y, r: 11, "stroke-width": 1.2, style: `stroke:${color};fill:${filled ? color : "var(--bg)"}`, "fill-opacity": filled ? 0.16 : 1 }, nodes);
+      el("text", { x, y: y + 4, "text-anchor": "middle", "font-size": 12 }, nodes).textContent = d;
+    }
+    function edge(x1, y1, x2, y2, color) {
+      const a = arrow(edges, color, 1.1, 7, 2.6);
+      const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+      a.set(x1 + ux * 12, y1 + uy * 12, x2 - ux * 12, y2 - uy * 12);
+    }
+
+    function draw() {
+      const N = st.N;
+      edges.replaceChildren();
+      nodes.replaceChildren();
+      cnt.replaceChildren();
+      const top = 48, dy = Math.min(42, (H - 30 - top) / Math.max(1, N - 1)), dx = Math.min(44, 380 / Math.max(1, N - 1));
+      // primal(N): one ray trace per bounce, one recursive call.
+      for (let k = 0; k < N; k++) {
+        const y = top + k * dy;
+        if (k) edge(80, y - dy, 80, y, INC);
+        node(80, y, N - k, INC, false);
+      }
+      // diff(N): spine of diff calls, each also running a full primal chain.
+      const x0 = 200;
+      for (let k = 0; k < N; k++) {
+        const y = top + k * dy, d = N - k;
+        if (k) edge(x0, y - dy, x0, y, EXT);
+        for (let j = 1; j < d; j++) {
+          edge(x0 + (j - 1) * dx, y, x0 + j * dx, y, INC);
+          node(x0 + j * dx, y, d - j, INC, false);
+        }
+        node(x0, y, d, EXT, true);
+        el("text", { x: x0 + (d - 1) * dx + 22, y: y + 4, "font-size": 12, style: `fill:${MUTED}` }, cnt).textContent = d > 1 ? `1 + ${d - 1}` : "1";
+      }
+      el("path", { d: `M140,${top - 14}V${top + (N - 1) * dy + 14}`, "stroke-width": 0.6, style: `stroke:${FG}`, opacity: 0.2 }, cnt);
+      out.set(`\\texttt{primal}(${N}) = ${N} \\text{ ray traces}, \\qquad \\texttt{diff}(${N}) = \\textstyle\\sum_{d=1}^{${N}} d = \\frac{${N}(${N}+1)}{2} = ${(N * (N + 1)) / 2} \\text{ ray traces}`);
+    }
+    fig.slider({ label: "N", min: 1, max: 8, step: 1, value: st.N, show: (v) => String(v), onInput: (v) => ((st.N = v), draw()) });
+    fig.hint("Each circle is one call (one ray trace), labelled with its remaining depth. Blue: primal calls, red: diff calls.");
+    draw();
+  }
+
+  // ------------------------------------------------------------ microfacets
+  // A rough surface is many tiny mirrors. A parallel beam reflects cleanly off
+  // each facet, but the facet normals m are spread around the macro normal n,
+  // so the reflected rays fan out over the hemisphere.
+  function microfacets(host) {
+    const W = 640, H = 340;
+    const fig = figure(host, { width: W, height: H });
+    const svg = fig.svg;
+    const st = { rough: 22 * DEG, ti: 40 * DEG, seed: 3 };
+    const base = 290, Cx = 320, R = 170, seg = 13;
+
+    const hemi = el("path", { d: `M${Cx - R},${base}A${R},${R} 0 0 1 ${Cx + R},${base}`, fill: "none", "stroke-dasharray": "4 4", "stroke-width": 0.9, style: `stroke:${FG}`, opacity: 0.35 }, svg);
+    const lobe = el("path", { "stroke-width": 1, style: `fill:${EXT};fill-opacity:.1;stroke:${EXT};stroke-opacity:.5` }, svg);
+    const mirror = el("path", { fill: "none", "stroke-dasharray": "5 4", "stroke-width": 1, style: `stroke:${FG}`, opacity: 0.45 }, svg);
+    const inRays = el("g", {}, svg);
+    const outRays = el("g", {}, svg);
+    el("path", { d: `M20,${base}H${W - 20}`, "stroke-dasharray": "6 4", "stroke-width": 1, style: `stroke:${EXT}`, opacity: 0.5 }, svg);
+    const surf = el("path", { fill: "none", "stroke-width": 2, "stroke-linejoin": "round", style: `stroke:${FG}` }, svg);
+    const under = el("path", { style: `fill:${FG}`, opacity: 0.06 }, svg);
+    const mGroup = el("g", {}, svg);
+    const nArrow = arrow(svg, FG, 2.2, 12, 5);
+    void hemi;
+    fig.label("\\mathbf{n}").at(Cx + 14, base - R + 6);
+    const lm = fig.label("\\mathbf{m}").color(GRN);
+    fig.label("\\text{macrosurface}").at(78, base + 22).color(EXT);
+    const out = fig.readout();
+
+    // Height profile: facet angles ~ N(0, rough), heights kept near the baseline.
+    let facets = [];
+    function build() {
+      const r = rng(st.seed * 131);
+      const gauss = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+      facets = [];
+      let x = 20, y = base;
+      while (x < W - 20) {
+        let a = clamp(gauss() * st.rough, -65 * DEG, 65 * DEG);
+        // pull back towards the baseline so the surface stays put
+        a = clamp(a + clamp((y - base) / 60, -0.6, 0.6) * Math.min(1, st.rough / (10 * DEG)), -70 * DEG, 70 * DEG);
+        const nx = x + seg * Math.cos(a), ny = y - seg * Math.sin(a);
+        facets.push([x, y, nx, ny]);
+        x = nx;
+        y = ny;
+      }
+    }
+
+    // First hit of the ray o + t d with the facet polyline.
+    function hit(o, d) {
+      let best = null;
+      for (const [x1, y1, x2, y2] of facets) {
+        const ex = x2 - x1, ey = y2 - y1, den = d[0] * ey - d[1] * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const t = ((x1 - o[0]) * ey - (y1 - o[1]) * ex) / den;
+        const s = ((x1 - o[0]) * d[1] - (y1 - o[1]) * d[0]) / den;
+        if (t > 1e-6 && s >= 0 && s <= 1 && (!best || t < best.t)) {
+          const L = Math.hypot(ex, ey);
+          best = { t, p: [o[0] + t * d[0], o[1] + t * d[1]], m: [ey / L, -ex / L] };
+        }
+      }
+      return best;
+    }
+
+    function draw() {
+      const d = [Math.sin(st.ti), Math.cos(st.ti)]; // travelling down and to the right
+      surf.setAttribute("d", pathOf([facets[0].slice(0, 2), ...facets.map((f) => f.slice(2))]));
+      under.setAttribute("d", pathOf([facets[0].slice(0, 2), ...facets.map((f) => f.slice(2)), [W - 20, H], [20, H]]) + "Z");
+      inRays.replaceChildren();
+      outRays.replaceChildren();
+      mGroup.replaceChildren();
+      nArrow.set(Cx, base, Cx, base - R + 18);
+      mirror.setAttribute("d", `M${Cx},${base}L${Cx + R * Math.sin(st.ti)},${base - R * Math.cos(st.ti)}`);
+
+      // A beam of parallel rays aimed at the middle of the surface.
+      const K = 11, span = 150;
+      let up = 0, lastM = null;
+      for (let i = 0; i < K; i++) {
+        const tx = Cx - span / 2 + (i * span) / (K - 1);
+        const target = [tx, base];
+        const o = [target[0] - d[0] * 400, target[1] - d[1] * 400];
+        const h = hit(o, d);
+        if (!h) continue;
+        const start = [h.p[0] - d[0] * Math.min(h.t, (h.p[1] - 14) / d[1]), h.p[1] - d[1] * Math.min(h.t, (h.p[1] - 14) / d[1])];
+        arrow(inRays, AMBER, 1.1, 7, 2.6).set(start[0], start[1], h.p[0], h.p[1]);
+        const dm = d[0] * h.m[0] + d[1] * h.m[1];
+        const rr = [d[0] - 2 * dm * h.m[0], d[1] - 2 * dm * h.m[1]];
+        const goesUp = rr[1] < -0.02 && !hit([h.p[0] + rr[0] * 0.5, h.p[1] + rr[1] * 0.5], rr);
+        if (goesUp) up++;
+        const len = goesUp ? 120 : 26;
+        const a = arrow(outRays, EXT, 1.1, 7, 2.6);
+        a.set(h.p[0], h.p[1], h.p[0] + rr[0] * len, h.p[1] + rr[1] * len);
+        if (!goesUp) a.g.setAttribute("opacity", 0.35);
+        arrow(mGroup, GRN, 1.2, 6, 2.4).set(h.p[0], h.p[1], h.p[0] + h.m[0] * 24, h.p[1] + h.m[1] * 24);
+        lastM = [h.p[0] + h.m[0] * 30, h.p[1] + h.m[1] * 30];
+      }
+      if (lastM) lm.at(lastM[0] + 6, lastM[1] - 4);
+      else lm.hide();
+
+      // Outgoing distribution over the hemisphere: reflect the beam off many
+      // facets (weighted by how much of the beam each facet catches).
+      const bins = new Float64Array(90);
+      const r = rng(99);
+      const gauss = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+      for (let s = 0; s < 20000; s++) {
+        const a = clamp(gauss() * st.rough, -80 * DEG, 80 * DEG);
+        const m = [Math.sin(a), -Math.cos(a)];
+        const dm = d[0] * m[0] + d[1] * m[1];
+        if (dm >= 0) continue; // facet faces away from the light
+        const rr = [d[0] - 2 * dm * m[0], d[1] - 2 * dm * m[1]];
+        if (rr[1] >= 0) continue; // reflected into the surface: bounces again
+        const ang = Math.atan2(rr[0], -rr[1]); // from the normal, -90..90 deg
+        bins[clamp(Math.floor((ang / Math.PI + 0.5) * 90), 0, 89)] += -dm / Math.cos(a);
+      }
+      // light smoothing so the lobe is not dominated by sampling noise
+      const sm = bins.map((_, b) => {
+        let acc = 0, w = 0;
+        for (let k = -3; k <= 3; k++) if (b + k >= 0 && b + k < 90) (acc += bins[b + k] * (4 - Math.abs(k))), (w += 4 - Math.abs(k));
+        return acc / w;
+      });
+      const peak = Math.max(...sm) || 1;
+      const pts = [[Cx, base]];
+      for (let b = 0; b < 90; b++) {
+        const ang = ((b + 0.5) / 90 - 0.5) * Math.PI, rad = (R - 10) * (sm[b] / peak);
+        pts.push([Cx + rad * Math.sin(ang), base - rad * Math.cos(ang)]);
+      }
+      lobe.setAttribute("d", pathOf(pts) + "Z");
+      out.set(`\\theta_{\\mathrm{i}} = ${(st.ti / DEG).toFixed(0)}^\\circ, \\quad \\text{facet slopes} \\sim \\mathcal{N}(0, ${(st.rough / DEG).toFixed(0)}^\\circ), \\quad ${up}/${K} \\text{ rays leave directly}`);
+    }
+    fig.slider({ label: "\\text{roughness}", min: 0, max: 40, value: st.rough / DEG, show: (v) => `${v.toFixed(0)}^\\circ`, onInput: (v) => ((st.rough = v * DEG), build(), draw()) });
+    fig.slider({ label: "\\theta_{\\mathrm{i}}", min: 0, max: 75, value: st.ti / DEG, show: (v) => `${v.toFixed(0)}^\\circ`, onInput: (v) => ((st.ti = v * DEG), draw()) });
+    fig.buttons([{ text: "new surface" }], { onClick: () => (st.seed++, build(), draw()) });
+    fig.hint("Amber: incoming beam. Green: facet normals m at the hit points. Red: reflected rays (faded ones head back into the surface and would bounce again). The shaded lobe is where the reflected light goes; the dashed line is the mirror direction.");
+    build();
+    draw();
+  }
+
+  // ----------------------------------------------------------- sample paths
+  // Path tracing in a 2D box: every sample from the same pixel picks one random
+  // continuation per bounce, so each sample is a chain (a path), not a tree.
+  function pathSamples(host) {
+    const W = 640, H = 360;
+    const fig = figure(host, { width: W, height: H });
+    const svg = fig.svg;
+    const st = { D: 5, seed: 4 };
+    const COLS = [INC, EXT, GRN, AMBER];
+    const Le = 4;
+
+    // Scene: an open-fronted box (open on the left), a ball, a block, a ceiling light.
+    const X0 = 105, X1 = 375, Y0 = 30, Y1 = 330;
+    const segs = [
+      { a: [X0, Y0], b: [X1, Y0], name: "ceiling", rho: 0.7 },
+      { a: [X1, Y0], b: [X1, Y1], name: "wall", rho: 0.7 },
+      { a: [X1, Y1], b: [X0, Y1], name: "floor", rho: 0.7 },
+      { a: [205, 32], b: [285, 32], name: "light", rho: 0, light: true },
+      { a: [165, 330], b: [165, 250], name: "block", rho: 0.5 },
+      { a: [165, 250], b: [235, 250], name: "block", rho: 0.5 },
+      { a: [235, 250], b: [235, 330], name: "block", rho: 0.5 },
+    ];
+    const ball = { c: [305, 200], r: 42, name: "ball", rho: 0.6 };
+    const eye = [38, 168];
+
+    el("rect", { x: X0, y: Y0, width: X1 - X0, height: Y1 - Y0, style: `fill:${FG}`, opacity: 0.03 }, svg);
+    el("path", { d: `M${X0},${Y0}H${X1}V${Y1}H${X0}`, fill: "none", "stroke-width": 1.6, style: `stroke:${FG}` }, svg);
+    el("rect", { x: 165, y: 250, width: 70, height: 80, "stroke-width": 1.2, style: `fill:var(--fill);stroke:${FG}` }, svg);
+    el("circle", { cx: ball.c[0], cy: ball.c[1], r: ball.r, "stroke-width": 1.2, style: `fill:var(--fill);stroke:${FG}` }, svg);
+    el("path", { d: "M205,33H285", "stroke-width": 5, style: "stroke:#fac82d" }, svg);
+    el("path", { d: "M70,148V188", "stroke-width": 1.2, style: `stroke:${FG}`, opacity: 0.6 }, svg);
+    el("rect", { x: 67, y: 163, width: 6, height: 8, "fill-opacity": 0.3, "stroke-width": 0.8, style: `fill:${EXT};stroke:${FG}` }, svg);
+    const eg = eyeGlyph(svg);
+    eg.setAttribute("transform", `translate(${eye[0]},${eye[1]}) scale(26,26)`);
+    const paths = el("g", { fill: "none" }, svg);
+    const chains = el("g", {}, svg);
+    el("path", { d: `M400,20V${H - 20}`, "stroke-width": 0.6, style: `stroke:${FG}`, opacity: 0.2 }, svg);
+    const out = fig.readout();
+
+    function trace(o, d) {
+      let best = null;
+      for (const s of segs) {
+        const ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], den = d[0] * ey - d[1] * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const t = ((s.a[0] - o[0]) * ey - (s.a[1] - o[1]) * ex) / den;
+        const u = ((s.a[0] - o[0]) * d[1] - (s.a[1] - o[1]) * d[0]) / den;
+        if (t > 1e-4 && u >= 0 && u <= 1 && (!best || t < best.t)) {
+          const L = Math.hypot(ex, ey);
+          let n = [ey / L, -ex / L];
+          if (n[0] * d[0] + n[1] * d[1] > 0) n = [-n[0], -n[1]];
+          best = { t, obj: s, n };
+        }
+      }
+      const oc = [o[0] - ball.c[0], o[1] - ball.c[1]], b = oc[0] * d[0] + oc[1] * d[1], h = b * b - (oc[0] ** 2 + oc[1] ** 2 - ball.r ** 2);
+      if (h > 0) {
+        const t = -b - Math.sqrt(h);
+        if (t > 1e-4 && (!best || t < best.t)) {
+          const p = [o[0] + t * d[0], o[1] + t * d[1]];
+          best = { t, obj: ball, n: [(p[0] - ball.c[0]) / ball.r, (p[1] - ball.c[1]) / ball.r] };
+        }
+      }
+      if (best) best.p = [o[0] + best.t * d[0], o[1] + best.t * d[1]];
+      return best;
+    }
+
+    function draw() {
+      paths.replaceChildren();
+      chains.replaceChildren();
+      const r = rng(st.seed * 977);
+      const ests = [];
+      const colX = [430, 482, 534, 586], top = 40, dy = Math.min(44, (H - 40 - top) / st.D);
+      for (let k = 0; k < 4; k++) {
+        // same pixel, a tiny jitter inside it
+        let o = eye, d = (() => { const t = [70 - eye[0], 163 + r() * 8 - eye[1]]; const L = Math.hypot(...t); return [t[0] / L, t[1] / L]; })();
+        const verts = [eye], names = [];
+        let beta = 1, L = 0;
+        for (let depth = 0; depth < st.D; depth++) {
+          const h = trace(o, d);
+          if (!h) {
+            verts.push([o[0] + d[0] * 60, o[1] + d[1] * 60]);
+            names.push("miss");
+            break;
+          }
+          verts.push(h.p);
+          names.push(h.obj.name);
+          if (h.obj.light) {
+            L = beta * Le;
+            break;
+          }
+          // cosine-weighted direction about the normal (flatland): sin(theta) ~ U(-1, 1)
+          const s = 2 * r() - 1, c = Math.sqrt(1 - s * s), n = h.n, tdir = [-n[1], n[0]];
+          d = [c * n[0] + s * tdir[0], c * n[1] + s * tdir[1]];
+          o = h.p;
+          beta *= h.obj.rho; // W = f cos / p = rho for a diffuse surface
+        }
+        ests.push(L);
+        const col = COLS[k];
+        const pg = el("g", {}, paths);
+        for (let i = 1; i < verts.length; i++) {
+          const a = arrow(pg, col, 1.3, 7, 2.6);
+          a.set(...verts[i - 1], ...verts[i]);
+          if (names[i - 1] === "miss") a.g.setAttribute("stroke-dasharray", "3 3");
+        }
+        for (let i = 1; i < verts.length; i++) if (names[i - 1] !== "miss") el("circle", { cx: verts[i][0], cy: verts[i][1], r: 3, style: `fill:${col}` }, pg);
+
+        // the same path as a chain of calls
+        const x = colX[k];
+        el("circle", { cx: x, cy: top - 12, r: 5, style: `fill:${col}`, "fill-opacity": 0.3, stroke: "none" }, chains);
+        names.forEach((nm, i) => {
+          const y = top + 14 + i * dy;
+          arrow(chains, col, 1.1, 6, 2.4).set(x, y - dy + (i ? 6 : 8), x, y - 6);
+          el("circle", { cx: x, cy: y, r: 4, style: nm === "light" ? "fill:#fac82d;stroke:" + AMBER : `fill:var(--bg);stroke:${col}`, "stroke-width": 1.2 }, chains);
+          el("text", { x: x + 8, y: y + 4, "font-size": 11, style: `fill:${nm === "miss" ? MUTED : FG}` }, chains).textContent = nm;
+        });
+        el("text", { x, y: H - 10, "text-anchor": "middle", "font-size": 12, style: `fill:${col}` }, chains).textContent = L.toFixed(2);
+      }
+      const mean = ests.reduce((a, b) => a + b, 0) / ests.length;
+      out.set(`\\hat{L} = \\tfrac{1}{4}\\left(${ests.map((e) => e.toFixed(2)).join(" + ")}\\right) = ${mean.toFixed(2)}`);
+    }
+    fig.slider({ label: "\\mathcal{D}", min: 1, max: 8, step: 1, value: st.D, show: (v) => String(v), onInput: (v) => ((st.D = v), draw()) });
+    fig.buttons([{ text: "new samples" }], { onClick: () => (st.seed++, draw()) });
+    fig.hint("Four samples through the same pixel. Each bounce picks one random direction, so every sample is a chain of hits (right) rather than a tree. A path only contributes (number under its chain) if it reaches the light within the maximum depth.");
+    draw();
+  }
+
   // ---------------------------------------------------------------- mount
   const FIGS = {
     brdf,
@@ -1069,6 +1385,9 @@
     "gradient-sampling": gradientSampling,
     "inverse-transform": inverseTransform,
     "tangent-space": tangentSpace,
+    "call-tree": callTree,
+    microfacets,
+    "path-samples": pathSamples,
   };
   if (typeof katex === "undefined") return;
   for (const node of document.querySelectorAll(".ifig[data-fig], figure.tikz[data-fig]")) {

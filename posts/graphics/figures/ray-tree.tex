@@ -1,0 +1,120 @@
+% Whitted ray tracing: one pixel's eye ray, a reflection off the floor, then a
+% glass sphere spawning a reflection ray (to the lamp) and a refraction ray.
+% Ray geometry is exact (mirror reflection, Snell's law with eta = 1.5).
+\documentclass[tikz, border=12pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc, backgrounds}
+
+% Clean publication palette (same as the other figures)
+\definecolor{incColor}{RGB}{20, 108, 168}     % Blue: refraction
+\definecolor{extColor}{RGB}{192, 57, 43}      % Red: reflection
+\definecolor{photonColor}{RGB}{214, 122, 12}  % Amber
+\definecolor{glassFill}{RGB}{214, 240, 248}
+\definecolor{glassEdge}{RGB}{90, 155, 178}
+\definecolor{sunFill}{RGB}{250, 200, 45}
+
+\begin{document}
+\begin{tikzpicture}[
+    show background rectangle,
+    background rectangle/.style={fill=white, rounded corners=6pt},
+    inner frame sep=10pt,
+    ray/.style={-{Stealth[length=2.6mm, width=1.8mm]}, thick},
+    hitpt/.style={circle, fill=black, inner sep=0pt, minimum size=4.4pt},
+    tnode/.style={circle, draw=black!80, thick, fill=white, inner sep=0pt, minimum size=17pt, font=\small},
+    tedge/.style={thick, -{Stealth[length=2.2mm, width=1.6mm]}},
+    elabel/.style={font=\scriptsize, fill=white, inner sep=1.2pt}
+]
+
+% ============================================================
+% 1. SCENE
+% ============================================================
+% Floor (object A)
+\fill[gray!12] (1.6, 0) rectangle (4.6, -0.22);
+\draw[black!75, thick] (1.6, 0) -- (4.6, 0);
+\node[font=\scriptsize\itshape, gray!60!black] at (4.05, -0.42) {floor};
+
+% Glass sphere (object B), centre (6.6, 1.6), radius 1.05
+\fill[glassFill, opacity=0.9] (6.6, 1.6) circle (1.05);
+\draw[glassEdge, thick] (6.6, 1.6) circle (1.05);
+\fill[white, opacity=0.7] (6.25, 2.08) ellipse (0.22 and 0.12);
+\node[font=\scriptsize\itshape, glassEdge!85!black] at (6.6, 0.3) {glass sphere};
+
+% Lamp
+\begin{scope}[shift={(6.43, 4.68)}]
+    \foreach \a in {0,45,...,315} {
+        \draw[photonColor, thick] (\a:0.28) -- (\a:0.43);
+    }
+    \fill[sunFill, draw=photonColor, thick] (0,0) circle (0.21);
+\end{scope}
+\node[font=\scriptsize\itshape, photonColor!80!black, anchor=west] at (6.95, 4.68) {light};
+
+% Image plane and pixel
+\draw[black!55, thick] (1.0, 0.95) -- (1.0, 2.25);
+\foreach \y in {1.05, 1.25, ..., 2.15} { \draw[black!35] (0.94, \y) -- (1.06, \y); }
+\fill[extColor!25, draw=black!70] (0.94, 1.5) rectangle (1.06, 1.7);
+\node[font=\scriptsize\itshape, gray!60!black, anchor=north] at (1.0, 0.88) {image plane};
+
+% Eye at (0, 2.4), looking along the eye ray (same glyph as the radiometry figures)
+\begin{scope}[shift={(0, 2.4)}, rotate=141.3]
+    \draw[black!85, thick, line cap=round] (0.34, 0) to[bend right=15] (-0.28, 0.25);
+    \draw[black!85, thick, line cap=round] (0.34, 0) to[bend left=15] (-0.28, -0.25);
+    \draw[black!85, thick] (-0.16, 0.20) to[bend right=28] (-0.16, -0.20);
+    \fill[black!85] (-0.17, 0) ellipse (0.06 and 0.11);
+\end{scope}
+
+% --- Rays ---
+% Eye ray through the pixel to the floor
+\draw[ray, black!85] (0.39, 2.088) -- (3.0, 0.0);
+% Reflection off the floor to the sphere
+\draw[ray, extColor] (3.0, 0.0) -- (5.724, 2.180);
+% Reflection off the sphere to the light
+\draw[ray, extColor] (5.724, 2.180) -- (6.33, 4.33);
+% Refraction into the sphere, to its far side
+\draw[ray, incColor] (5.724, 2.180) -- (7.339, 2.346);
+% ... where it refracts out again: not traced further here
+\draw[incColor, thick, densely dotted] (7.339, 2.346) -- (8.30, 1.86);
+\node[incColor, font=\small] at (8.55, 1.74) {$\cdots$};
+
+% Surface normal at the sphere hit point
+\draw[gray!60, dashed, thick] (5.724, 2.180) -- ($(5.724, 2.180) + 0.85*(-0.834, 0.552)$);
+\node[gray!60!black, font=\scriptsize] at ($(5.724, 2.180) + 1.05*(-0.834, 0.552)$) {$\mathbf{n}$};
+
+% Hit points
+\node[hitpt] at (3.0, 0.0) {};
+\node[font=\small, below=3pt] at (3.0, 0.0) {$A$};
+\node[hitpt] at (5.724, 2.180) {};
+\node[font=\small] at (5.50, 1.86) {$B$};
+\node[hitpt] at (7.339, 2.346) {};
+\node[font=\small] at (7.62, 2.62) {$C$};
+
+% Ray labels
+\node[font=\scriptsize, black!85, rotate=-38.7] at (1.85, 1.34) {eye ray};
+\node[font=\scriptsize, extColor, rotate=38.7] at (4.15, 1.26) {reflected};
+\node[font=\scriptsize, extColor, rotate=74.3] at (5.82, 3.30) {reflected};
+\node[font=\scriptsize, incColor] at (6.6, 2.0) {refracted};
+
+% ============================================================
+% 2. RAY TREE FOR THIS PIXEL
+% ============================================================
+\draw[gray!35] (9.25, -0.45) -- (9.25, 4.95);
+\node[font=\small\bfseries] at (11.35, 4.7) {Ray tree};
+
+\node[tnode, fill=extColor!25] (px) at (11.35, 3.95) {};
+\node[font=\scriptsize, anchor=west] at (11.65, 3.95) {pixel};
+\node[tnode] (a) at (11.35, 2.75) {$A$};
+\node[tnode] (b) at (11.35, 1.55) {$B$};
+\node[tnode] (l) at (10.40, 0.30) {$L$};
+\node[tnode] (c) at (12.30, 0.30) {$C$};
+\node[incColor, font=\small] at (12.30, -0.38) {$\vdots$};
+
+\draw[tedge, black!85] (px) -- (a) node[elabel, midway, left=3pt] {eye};
+\draw[tedge, extColor] (a) -- (b) node[elabel, midway, left=3pt] {$R$};
+\draw[tedge, extColor] (b) -- (l) node[elabel, midway, left=3pt] {$R$};
+\draw[tedge, incColor] (b) -- (c) node[elabel, midway, right=3pt] {$T$};
+
+\node[font=\scriptsize, align=left, anchor=west] at (9.55, -0.95) {
+    {\color{extColor}$R$}: reflection \quad {\color{incColor}$T$}: refraction
+};
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,77 @@
+% Reparameterization of the radiance field: the radiance arriving at x from
+% direction omega_i is the radiance leaving y = p_S(x, omega_i) in direction
+% p_Omega(x, omega_i) = -omega_i.
+\documentclass[tikz, border=12pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc, backgrounds}
+
+% Clean publication palette (same as the other figures)
+\definecolor{incColor}{RGB}{20, 108, 168}     % Blue: Incident (L_i)
+\definecolor{extColor}{RGB}{192, 57, 43}      % Red: Exitant (L_o)
+
+\begin{document}
+\begin{tikzpicture}[
+    show background rectangle,
+    background rectangle/.style={fill=white, rounded corners=6pt},
+    inner frame sep=10pt,
+    vec/.style={-{Stealth[length=2.8mm, width=2mm]}, very thick},
+    normal/.style={-{Stealth[length=2.4mm, width=1.8mm]}, thick, dashed, gray!65},
+    hitpt/.style={circle, fill=black, inner sep=0pt, minimum size=5.5pt}
+]
+
+\coordinate (x) at (5, 0);
+\coordinate (y) at (0, 1.2);
+
+% ============================================================
+% 1. SURFACES (shaded on the inside)
+% ============================================================
+% Surface through x, tangent at 35 degrees
+\fill[gray!13] ($(x) + (215:2.0)$) -- ($(x) + (35:1.9)$) -- ($(x) + (35:1.9) + (-55:0.55)$) -- ($(x) + (215:2.0) + (-55:0.55)$) -- cycle;
+\draw[black!85, very thick] ($(x) + (215:2.0)$) -- ($(x) + (35:1.9)$);
+% Surface through y, tangent at 115 degrees
+\fill[gray!13] ($(y) + (295:1.6)$) -- ($(y) + (115:1.6)$) -- ($(y) + (115:1.6) + (205:0.55)$) -- ($(y) + (295:1.6) + (205:0.55)$) -- cycle;
+\draw[black!85, very thick] ($(y) + (295:1.6)$) -- ($(y) + (115:1.6)$);
+
+% Right-angle marks at the normals
+\draw[black!70] ($(x) + (35:0.24)$) -- ++(125:0.24) -- ++(215:0.24);
+\draw[black!70] ($(y) + (115:0.24)$) -- ++(25:0.24) -- ++(-65:0.24);
+
+% ============================================================
+% 2. THE RAY x -> y
+% ============================================================
+\draw[gray!40, line width=1.6pt] (x) -- (y);
+
+% Normals
+\draw[normal] (x) -- ++(125:1.9) node[above, font=\normalsize, black] {$\mathbf{n}_{\mathbf{x}}$};
+\draw[normal] (y) -- ++(25:1.9) node[above right=-1pt, font=\normalsize, black] {$\mathbf{n}_{\mathbf{y}}$};
+
+% Angles at x
+\draw[black!70, thin] ($(x) + (125:0.95)$) arc[start angle=125, end angle=166.5, radius=0.95];
+\node[font=\small] at ($(x) + (146:1.22)$) {$\theta_{\mathrm{i}}$};
+\draw[black!70, thin] ($(x) + (75:0.85)$) arc[start angle=75, end angle=125, radius=0.85];
+\node[font=\small] at ($(x) + (100:1.1)$) {$\theta_{\mathrm{o}}$};
+
+% Directions at x
+\draw[vec, incColor] (x) -- ++(166.5:1.7) node[below=3pt, font=\normalsize] {$\omega_{\mathrm{i}}$};
+\draw[vec, extColor] (x) -- ++(75:1.6) node[right=2pt, font=\normalsize] {$\omega_{\mathrm{o}}$};
+
+% Direction at y: radiance leaves y back towards x
+\draw[vec, extColor] (y) -- ++(-13.5:1.7) node[below=3pt, font=\normalsize] {$-\omega_{\mathrm{i}}$};
+
+% Points
+\node[hitpt] at (x) {};
+\node[font=\normalsize, below right=1pt] at (x) {$\mathbf{x}$};
+\node[hitpt] at (y) {};
+\node[font=\normalsize, left=4pt] at (y) {$\mathbf{y}$};
+
+% ============================================================
+% 3. LEGEND
+% ============================================================
+\node[font=\small, align=left, anchor=north west] at (-1.0, -0.55) {
+    $\mathbf{y} = p_{S}(\mathbf{x}, \omega_{\mathrm{i}})$\\[3pt]
+    $p_{\Omega}(\mathbf{x}, \omega_{\mathrm{i}}) = -\omega_{\mathrm{i}}$\\[5pt]
+    ${\color{incColor}L_{\mathrm{i}}(\mathbf{x}, \omega_{\mathrm{i}})} = {\color{extColor}L_{\mathrm{o}}(\mathbf{y}, -\omega_{\mathrm{i}})}$
+};
+
+\end{tikzpicture}
+\end{document}
