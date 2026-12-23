@@ -1375,6 +1375,148 @@
     draw();
   }
 
+  // ------------------------------------------------------- comb computation graph
+  // Path replay backpropagation: a path as a chain of bounces L_o = L_i * f_s,
+  // where each bounce's output is the next bounce's input (L_o = L_i').
+  // Forward mode extends the comb; adjoint mode walks the adjoints back down it.
+  function combGraph(host, adjoint) {
+    const W = 640, H = adjoint ? 300 : 210;
+    const fig = figure(host, { width: W, height: H });
+    const svg = fig.svg;
+    const st = { n: 3, step: 0 };
+    const FS = [0.8, 0.5, 0.7, 0.6, 0.9, 0.75];
+    const L0 = 2;
+    const ySpine = adjoint ? 205 : 140, yFs = ySpine - 72, yPi = yFs - 62;
+    const layer = el("g", {}, svg);
+    const pool = [];
+    let used = 0;
+    const label = () => (used < pool.length ? pool[used++] : (pool.push(fig.label("")), pool[used++])).color(FG);
+    const out = fig.readout();
+    const primes = (k) => "'".repeat(k);
+    const Lname = (k) => `L_{i}${primes(k)}`;
+    const Oname = (k) => `L_{o}${primes(k)}`;
+    const Fname = (k) => `f_{s}${primes(k)}`;
+
+    function box(x, y, color, w = 50, h = 26, ring = null) {
+      if (ring) el("rect", { x: x - w / 2 - 4, y: y - h / 2 - 4, width: w + 8, height: h + 8, rx: 6, "stroke-width": 2, fill: "none", style: `stroke:${ring}` }, layer);
+      el("rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 4, "stroke-width": 1.5, style: `fill:var(--bg);stroke:${color}` }, layer);
+    }
+    function num(x, y, s, color = MUTED, anchor = "middle") {
+      el("text", { x, y, "text-anchor": anchor, "font-size": 11.5, style: `fill:${color}` }, layer).textContent = s;
+    }
+    function edge(x1, y1, x2, y2, color = FG, back = false) {
+      const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+      const a = arrow(layer, color, back ? 1.4 : 1.1, 7, 2.6);
+      a.set(x1, y1, x2, y2);
+      if (back) a.g.setAttribute("stroke-dasharray", "4 3");
+      void ux, uy;
+    }
+
+    function draw() {
+      const n = st.n;
+      layer.replaceChildren();
+      used = 0;
+      // forward values: v[0] = L_i, v[k+1] = v[k] * f_s^(k)
+      const v = [L0];
+      for (let k = 0; k < n; k++) v.push(v[k] * FS[k]);
+      // adjoints: start from dg/dL_o = 1 at the final output and walk back
+      const dv = new Array(n + 1).fill(null), dfs = new Array(n).fill(null);
+      dv[n] = 1;
+      for (let s = 1; s <= st.step; s++) {
+        const k = n - s;
+        dfs[k] = dv[k + 1] * v[k];
+        dv[k] = dv[k + 1] * FS[k];
+      }
+      const cur = adjoint && st.step > 0 ? n - st.step : -1;
+
+      const slots = 2 * n + 1, x0 = 45, dx = (W - 90) / (slots - 1);
+      const X = (j) => x0 + j * dx;
+      const bw = Math.min(54, dx * 0.95);
+
+      for (let k = 0; k < n; k++) {
+        const xo = X(2 * k + 1);
+        edge(X(2 * k) + bw / 2, ySpine, xo - 12, ySpine);
+        edge(xo, yFs + 13, xo, ySpine - 12);
+        edge(xo + 12, ySpine, X(2 * k + 2) - bw / 2, ySpine);
+        if (adjoint) edge(xo, yPi + 12, xo, yFs - 13, AMBER);
+      }
+      // backward (adjoint) edges for the bounces processed so far
+      if (adjoint)
+        for (let k = n - 1; k >= n - st.step; k--) {
+          const xo = X(2 * k + 1), off = 9;
+          edge(X(2 * k + 2) - bw / 2, ySpine + off, xo + 12, ySpine + off, EXT, true);
+          edge(xo - 12, ySpine + off, X(2 * k) + bw / 2, ySpine + off, EXT, true);
+          edge(xo - 9, ySpine - 14, xo - 9, yFs + 13, EXT, true);
+          edge(xo - 9, yFs - 13, xo - 9, yPi + 12, EXT, true);
+        }
+
+      // spine values
+      for (let k = 0; k <= n; k++) {
+        const x = X(2 * k);
+        const isFinal = k === n;
+        box(x, ySpine, INC, bw, 26, k === cur ? AMBER : null);
+        label().set(isFinal && k > 0 ? Oname(k - 1) : Lname(k)).at(x, ySpine).color(FG);
+        if (k > 0 && !isFinal) label().set(`=${Oname(k - 1)}`).at(x, ySpine + 26).color(MUTED);
+        if (isFinal) num(x, ySpine + 30, k === 0 ? "" : "pixel");
+        num(x, ySpine - 20, v[k].toFixed(2));
+        if (adjoint && dv[k] !== null) {
+          label().set(`\\delta\\!=\\!${dv[k].toFixed(2)}`).at(x, ySpine + (k > 0 && !isFinal ? 46 : 48)).color(EXT);
+        }
+      }
+      // multiply nodes and BSDF teeth
+      for (let k = 0; k < n; k++) {
+        const xo = X(2 * k + 1);
+        el("circle", { cx: xo, cy: ySpine, r: 12, "stroke-width": 1.2, style: `fill:var(--bg);stroke:${FG}` }, layer);
+        el("text", { x: xo, y: ySpine + 5, "text-anchor": "middle", "font-size": 15 }, layer).textContent = "×";
+        box(xo, yFs, GRN, bw, 26);
+        label().set(Fname(k)).at(xo, yFs);
+        num(xo + bw / 2 + 4, yFs + 4, FS[k].toFixed(2), MUTED, "start");
+        if (adjoint) {
+          el("circle", { cx: xo, cy: yPi, r: 12, "stroke-width": 1.2, style: `fill:var(--bg);stroke:${AMBER}` }, layer);
+          label().set("\\pi").at(xo, yPi);
+          if (dfs[k] !== null) {
+            label().set(`\\delta ${Fname(k)}\\!=\\!${dfs[k].toFixed(2)}`).at(xo - 48, yFs - 26).color(EXT);
+            label().set(`\\mathrel{+}\\delta ${Fname(k)}\\,\\partial_\\pi ${Fname(k)}`).at(xo, yPi - 24).color(EXT);
+          }
+        }
+      }
+      for (; used < pool.length; ) pool[used++].hide();
+
+      if (!adjoint) {
+        out.set(`${Oname(n - 1)} = L_{i}\\cdot ${FS.slice(0, n).map((_, k) => Fname(k)).join("\\cdot ")} = ${v[n].toFixed(3)}`);
+      } else if (st.step === 0) {
+        out.set(`\\text{start: } \\delta ${Oname(n - 1)} = \\partial g / \\partial ${Oname(n - 1)} = 1`);
+      } else {
+        const k = cur, up = dv[k + 1].toFixed(2);
+        out.set(`\\delta ${Fname(k)} = \\delta ${Oname(k)} \\cdot ${Lname(k)} = ${up}\\cdot ${v[k].toFixed(2)} = ${dfs[k].toFixed(2)}, \\quad \\delta ${Lname(k)} = \\delta ${Oname(k)} \\cdot ${Fname(k)} = ${up}\\cdot ${FS[k].toFixed(2)} = ${dv[k].toFixed(2)}`);
+      }
+    }
+
+    fig.slider({
+      label: "\\text{bounces}",
+      min: 1,
+      max: adjoint ? 5 : 6,
+      step: 1,
+      value: st.n,
+      show: (v) => String(v),
+      onInput: (v) => ((st.n = v), (st.step = Math.min(st.step, v)), draw()),
+    });
+    if (adjoint) {
+      fig.buttons(
+        [
+          { text: "◀ undo", value: -1 },
+          { text: "backprop one bounce ▶", value: 1 },
+          { text: "reset", value: 0 },
+        ],
+        { onClick: (d) => ((st.step = d === 0 ? 0 : clamp(st.step + d, 0, st.n)), draw()) },
+      );
+      fig.hint("Red dashed arrows are adjoints flowing back from the pixel. At each bounce the multiply node splits the upstream adjoint in two: one part goes up through the BSDF value to the scene parameters π, the other keeps flowing down the spine to the previous bounce. The amber box marks the primal incident radiance this bounce needs.");
+    } else {
+      fig.hint("Each bounce's exitant radiance is the next bounce's incident radiance. Grey numbers are example primal values.");
+    }
+    draw();
+  }
+
   // ---------------------------------------------------------------- mount
   const FIGS = {
     brdf,
@@ -1388,6 +1530,8 @@
     "call-tree": callTree,
     microfacets,
     "path-samples": pathSamples,
+    "comb-graph": (h) => combGraph(h, false),
+    "comb-adjoint": (h) => combGraph(h, true),
   };
   if (typeof katex === "undefined") return;
   for (const node of document.querySelectorAll(".ifig[data-fig], figure.tikz[data-fig]")) {

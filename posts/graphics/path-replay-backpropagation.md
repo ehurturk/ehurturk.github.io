@@ -1,4 +1,4 @@
-> This paper is https://d38rqfq1h7iukm.cloudfront.net/media/papers/Vicini2021PathReplay.pdf, and authors talk about **Path Replay Backpropagation** in which they provide an algorithm to have constant time memory with liner time complexity for differentiable rendering.
+> This paper is https://d38rqfq1h7iukm.cloudfront.net/media/papers/Vicini2021PathReplay.pdf, and authors talk about **Path Replay Backpropagation** in which they provide an algorithm to have constant memory with liner time complexity for differentiable rendering.
 
 In a typical RGB renderer, the color value of a pixel is computed by shooting rays from the camera and tracing the ray paths until it hits a light source.
 ![[Pasted image 20261122143638.png]]
@@ -197,19 +197,42 @@ As seen from the code, it is really similar to the primal trace with the additio
 It would take $O(N)$ time to compute the necessary output and gradients per scene parameters, therefore the **bottleneck** is the number of scene parameters $P$. 
 - Running Forward mode AD makes the total time complexity for the entire gradient $\partial_{\pi} L_{o}$ be $O(P \cdot N)$.
 
-#### Conventional Reverse Mode AD
-Differentiable rendering ultimately requires computing the gradient of loss, $\partial_{\pi} g = \frac{\partial g}{\partial \pi}$. In reverse mode AD, this is obtained first via taking the scalar loss $\delta \mathbf{I} = \frac{\partial g}{\partial \mathbf{I}}$ and then backpropagating this through the renderer in **1 full path simulation** to get $\partial_{\pi} g$ for all parameters $\pi$ . This is done via the following algorithm:
-1. In the forward pass, store each intermediate primal value expressions in the memory as $v_i$.
-2. Start with the end expression ($v_{f} = \mathbf{I}$) and compute the adjoint $\delta v_{f} = \frac{\partial g}{\partial \mathbf{I}}$
-3. For each backward bounce, compute $\delta v_{k} = \delta v_{k+1} \cdot \frac{\partial v_{k+1}}{\partial v_{k}} = \frac{\partial g}{\partial v_{k}}$.
-	- Note that this requires accesing the intermediate primal expressions that are stored in memory to compute the partial derivative.
-4. Go all the way until the initial scene parameters are reached, ie achieve $\delta \pi = \delta v_{1} \cdot \frac{\partial v_{1}}{\partial \pi} = \frac{\partial g}{\partial \pi}$ where $\pi$ are considered $v_0$.
+#### Reverse Mode AD - Radiative Backpropagation
+Differentiable rendering ultimately requires computing the gradient of loss, $\partial_{\pi} g = \frac{\partial g}{\partial \pi}$. In reverse mode AD, this is obtained first via taking the scalar loss $\delta \mathbf{I} = \frac{\partial g}{\partial \mathbf{I}}$ and then backpropagating this through the renderer in **1 full path simulation** to get $\partial_{\pi} g$ for all parameters $\pi$ . 
 
-Conventional reverse mode ADs have to store every intermediate primal value from every bounce in memory during the forward pass which requires insane memory requirements.
-#### Radiative Backpropagation (Nimier-David et al.)
-Nimier-David et al.'s implementation of radiative backpropagation implements computing $\partial_{\pi} L_{o}$ in reverse mode by starting with the adjoint $\delta L_{o} = \frac{\partial g}{\partial L_{o}}$. The paper denotes the adjoints as: $\delta v = \frac{\partial g}{\partial v}$ . 
+For the total radiance accumulated over the light path, each light bounce contributes $L_{i}(\mathbf{x}, \omega_{i}) \cdot f_{s}(\mathbf{x}, \omega_{o}, \omega_{i})$. Let's represent this contribution for a single bounce as $L_o$. We can now draw a computation graph of a single light bounce:
 
-Radiative Backpropagation (RB) does not store all primal expressions $v_i$ in memory, instead, it walks from the camera with $\delta L$ and recomputes the primal values $L_{i} = \texttt{primal}(\dots)$ at every bounce, giving $O(1)$ memory but $O(N^2)$ time.
+![[bounce-graph.tex|380]]
+
+Now due to our previous reasoning that the output $L_o$ is simply input to another light bounce of the path, we can continue the computation graph to extend it:
+
+<div class="ifig" data-fig="comb-graph"></div>
+
+This computational graph shows all the intermediate primal expressions and values. If we were to backpropagate for the adjoint pass, we are going to end up somewhere in the computational graph with adjoint value $\delta L_{o}$ coming from upstream nodes, and having nodes of form:
+$$
+L_{o} = L_{i}^{'\dots'} \cdot f_{s}^{'\dots '}
+$$
+Therefore its gradient expression is:
+$$
+\partial_{\pi} L_{o} = \partial_{\pi}L_{i}^{'\dots'} \cdot f_{s}^{'\dots'} + L_{i}^{'\dots'} \cdot \partial_{\pi} f_{s}^{'\dots'}
+$$
+We can compute the 2 adjoints of this phase of the computational graph as:
+$$
+\delta L_{i}^{'\dots'} = \delta L_{o} \cdot \frac{\partial L_{o}}{\partial L_{i}^{'\dots'}} = \delta L_{o}  \cdot f_{s}^{'\dots'}
+\\ \\
+\delta f_{s}^{'\dots'} = \delta L_{o} \cdot \frac{\partial L_{o}}{\partial f_{s}^{'\dots'}} = \delta L_{o} \cdot L_{i}^{'\dots'}
+$$
+In the computational graph, this means that each bounce has 2 adjoints. Notice that $f_s$ directly gives scene parameters, as it literally is a function of scene parameters and is not recursive and doesn't depent on any more expressions. Therefore, we can get $\delta \pi_{j}$ regarding this bounce directly from it:
+$$
+\delta \pi_{j} = \frac{\partial g}{\partial \pi_{j}} = \frac{\partial g}{\partial f_{s}} \cdot \frac{\partial f_{s}}{\partial \pi_{j}} = \delta f_{s} \cdot \frac{\partial f_{s}}{\partial \pi_{j}} = \delta L_{o} \cdot L_{i} \cdot \frac{\partial f_{s}}{\partial \pi_{j}}
+$$
+Therefore, on each bounce we get a constant time computation of scene parameters (as $f_s$ is known for each material and getting $\partial f_{s} / \partial \pi_{j}$ only requires a simple differentiation of $f_s$ w.r.t $\pi_j$ ) for the $\delta f_s$ adjoint. 
+
+> Note that the only "unknown" part of computing $\delta \pi_j$ is $L_i$. Computing $L_i$ is the tricky part, and as shown below, Nimier-David et al. did another pass of $\texttt{primal}$ to obtain it, but this paper (again, as shown below) does another trick to completely eliminate the use of primal.
+
+However, the other adjoint $\delta L_i$ is still not a direct expression involving scene parameters, and depends on previous bounces. Therefore, we take $\delta L_i$ to be the next "upstream adjoint" for the parent nodes of the computational graph and backpropagate it.
+
+<div class="ifig" data-fig="comb-adjoint"></div>
 
 Typical RB implementation is as follows:
 ```c++
@@ -228,7 +251,8 @@ void radiative_backprop_adjoint(vec3 ray, float deltaL, size_t depth) {
     // We STILL need primal Li!
     auto Li = primal(next_ray, depth - 1); 
     // Backpropagate into this surface's parameters
-    deltaPi += backward_grad(bsdf_value, deltaL * Li / bsdf_pdf_v);
+    auto deltaFs = deltaL * Li;
+    deltaPi += backward_grad(bsdf_value, deltaFs / bsdf_pdf_v);
     // Bounce adjoint radiance to next surface
     next_deltaL = deltaL * (bsdf_value / bsdf_pdf_v);
     // Recurse to next ray in the path
@@ -236,6 +260,9 @@ void radiative_backprop_adjoint(vec3 ray, float deltaL, size_t depth) {
 }
 ```
 
+Here, $\texttt{primal}$ gives the $L_i$ needed to compute $\delta f_{s} = \delta L_{o} \cdot L_{i}$. Then, this $\delta f_s$ is divided by `bsdf_pdf_v` (for being a Monte Carlo estimation), and $\texttt{backward\_grad}$  calculates $z = \partial f_{s} / \partial \pi_{j}$ and returns $\delta \pi_{j} = \delta f_{s}/ \texttt{bsdf\_pdf\_v} \cdot z$. 
+
+We also set $\texttt{next\_deltaL} = \delta L_{o} \cdot (f_{s}/ \texttt{bsdf\_pdf\_v})$ to achieve backpropagation.
 
 > This paper's aim is to reduce the huge memory requirement and avoid storing the AD graph and primal values in the forward pass.
 
@@ -257,6 +284,7 @@ float sample_path(vec3 ray) {
         L += B * Le(...);
         auto [next_ray, bsdf_value, bsdf_pdf_v]  = sample_bsdf(/* pos */, ray);
         B *= bsdf_value / bsdf_pdf_v;
+        ray = next_ray;
     }
     
     return L;
@@ -264,14 +292,57 @@ float sample_path(vec3 ray) {
 ```
 
 #### Adjoint Pass
-This pass has the purpose of backpropagating adjoint radiance $\delta L = \frac{\partial g}{\partial L}$. 
+Radiative Backpropagation used physical reversibility to utilize the fact that $L_i$ is the output radiance $L_o$ of the previous bounce. The authors in this paper recognize that computing $L_i$ becomes easier if we replay the light path in the same direction as the forward pass, but using the output radiance as start and subtracting each path's contribution to it as light bounces to compute $L_i$. Their adjoint pass is as follows:
 
-TODO
+```c++
+float deltaPi = 0.0f;
+
+void radiative_backprop_adjoint(vec3 ray, float L, float deltaL, size_t depth) {
+    float throughput = 1.0f;
+    for (size_t i = 0; i < depth; i++) {
+        L -= throughput * L_e(...);
+		// sample_bsdf does roughly the following:
+	    // 1. generate 2 uniform random numbers
+	    // 2. sample a new (random) direction `next_ray`
+	    //     - inverse transform to sample brom bsdf_pdf(w_j) (importance sampling)
+	    // 3. evaluate the BSDF with pos, ray, and next_ray to get bsdf_value
+	    // 4. also return bsdf_pdf = bsdf_pdf(next_ray)
+	    auto [next_ray, bsdf_value, bsdf_pdf_v] = sample_bsdf(/* pos */, ray);
+	    
+	    deltaPi += backward_grad(bsdf_value, deltaL * L / bsdf_value);
+	    throughput *= bsdf_value / bsdf_pdf_v;
+    }
+}
+```
+
+The idea is really similar to radiative backpropagation, with $\texttt{backward\_grad}$ and $\texttt{sample\_bsdf}$ functions being the exact same.
+
+However, the difference is that this is an iterative version, and instead of iterating backwards from the light path, it iterates in the same direction as the forward pass.
+
+> This is actually why the paper is called **path replay** backpropagation, as they literally use the same random seed of the monte carlo sampling to do the same random walk for the adjoint pass to compute $L_i$ more efficiently.
+
+They start with the result of the forward pass $L_o$, and for each iteration (i.e. each bounce) they subtract $\texttt{throughput} \cdot L_{e}$. 
+
+Remember that forward pass finished with the following computed radiance: 
+ $$
+L_{o} = L_{e,0} + w_{0}L_{e,1}+w_{0}w_{1}L_{e,2} + \dots
+$$
+
+The first iteration subtracts $1 \cdot L_{e,0}$ (ie contribution of the first bounce) making:
+$$
+L - L_{e,0} = w_{0}L_{e,1} + w_{0}w_{1}L_{e,2} + w_{0}w_{1}w_{2}L_{e,3} + \dots = w_{0} \underbrace{\big( L_{e,1} + w_{1} L_{e,2} + w_{1}w_{2}L_{e,3} + \dots \big)}_{\text{can be viewed as }L_{1}}
+$$
+When in $\texttt{backward\_grad}$ they multiply $\delta L \cdot L / \texttt{bsdf\_value}$, they essentially set:
+$$
+\delta f_{s} = \delta L_{o} \cdot \frac{w_{o}L_{1}}{f_{s}} = \delta L_{o} \cdot \frac{\frac{f_{s}}{\texttt{bsdf\_pdf\_v}}L_{1}}{f_{s}} = \delta L_{o} \cdot \frac{L_{1}}{\texttt{bsdf\_pdf\_v}}
+$$
+Intuitively, $L_1$ is the incident radiance coming from the rest of the path hence is the expression for $L_i$ for the current bounce, correctly achieving $\delta f_{s} = \delta L_{o} \cdot L_{i}$.
 ### Summary of Gradient Computation Methods
 
 | Method                                          | Time Complexity  | Memory             | Notes                                                                                     |
 | ----------------------------------------------- | ---------------- | ------------------ | ----------------------------------------------------------------------------------------- |
 | Naive Solver                                    | $O(P \cdot N^2)$ | $O(1)$ (iterative) | Really the worst one                                                                      |
 | Forward Mode AD                                 | $O(P \cdot N)$   | $O(1)$             | Unusable when $P$ is large (which is often the case)                                      |
-| Conventional Reverse Mode AD                    | $O(N)$           | $O(N)$             | Requires storing intermediate primal values $L_i$ in memory                               |
 | Radiative Backpropagation (Nimier-David et al.) | $O(N^2)$         | $O(1)$             | Spawns a nested `primal()` trace at every bounce to get intermediate primal values $L_i$. |
+| Path Replay Backpropagation                     | $O(N)$           | $O(1)$             | Good                                                                                      |
+

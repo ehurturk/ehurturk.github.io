@@ -1,0 +1,38 @@
+% Computation graph of a single light bounce: L_o = L_i * f_s.
+\documentclass[tikz, border=12pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc, backgrounds}
+
+% Clean publication palette (same as the other figures)
+\definecolor{incColor}{RGB}{20, 108, 168}     % Blue: radiance values
+\definecolor{grnColor}{RGB}{46, 125, 74}      % Green: BSDF value
+
+\begin{document}
+\begin{tikzpicture}[
+    show background rectangle,
+    background rectangle/.style={fill=white, rounded corners=6pt},
+    inner frame sep=10pt,
+    edge/.style={-{Stealth[length=2.6mm, width=1.8mm]}, thick, black!80},
+    val/.style={draw=incColor, very thick, rounded corners=3pt, fill=white, minimum width=13mm, minimum height=8mm, font=\normalsize},
+    bsdf/.style={val, draw=grnColor},
+    op/.style={circle, draw=black!80, thick, fill=white, minimum size=8mm, inner sep=0pt, font=\large},
+    note/.style={font=\scriptsize\itshape, gray!60!black}
+]
+
+\node[val]  (li) at (0, 0)   {$L_i$};
+\node[bsdf] (fs) at (2.6, 1.6) {$f_s$};
+\node[op]   (mul) at (2.6, 0) {$\times$};
+\node[val]  (lo) at (5.2, 0) {$L_o$};
+
+\draw[edge] (li) -- (mul);
+\draw[edge] (fs) -- (mul);
+\draw[edge] (mul) -- (lo);
+
+\node[note, below=4pt] at (li.south) {incident radiance};
+\node[note, right=6pt] at (fs.east) {BSDF value};
+\node[note, below=4pt] at (lo.south) {exitant radiance};
+
+\node[font=\small] at (2.6, -1.25) {$L_o = L_i \cdot f_s$};
+
+\end{tikzpicture}
+\end{document}
