@@ -188,10 +188,10 @@ a:hover { text-decoration: underline; text-underline-offset: .15em; text-decorat
 }
 
 /* ---------- interactive figures (assets/figures.js) ---------- */
-.ifig { --inc: rgb(20, 108, 168); --ext: rgb(192, 57, 43); --amber: rgb(214, 122, 12); --grn: #2e7d4a; --fill: color-mix(in srgb, var(--fg) 5%, transparent);
+.ifig { --inc: rgb(20, 108, 168); --ext: rgb(192, 57, 43); --amber: rgb(214, 122, 12); --grn: #2e7d4a; --lav: rgb(178, 176, 222); --lav-deep: rgb(84, 78, 168); --fill: color-mix(in srgb, var(--fg) 5%, transparent);
   margin: 2.2rem auto 2rem; max-width: 640px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ifig { --inc: #6aaee0; --ext: #e57b6b; --amber: #e9a54a; --grn: #5bb57c; } }
-:root[data-theme="dark"] .ifig { --inc: #6aaee0; --ext: #e57b6b; --amber: #e9a54a; --grn: #5bb57c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ifig { --inc: #6aaee0; --ext: #e57b6b; --amber: #e9a54a; --grn: #5bb57c; --lav: #7f7bb8; --lav-deep: #b3aeea; } }
+:root[data-theme="dark"] .ifig { --inc: #6aaee0; --ext: #e57b6b; --amber: #e9a54a; --grn: #5bb57c; --lav: #7f7bb8; --lav-deep: #b3aeea; }
 .ifig-stage { position: relative; }
 .ifig-stage svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none; }
 .ifig svg text { font-family: var(--serif); fill: var(--fg); }

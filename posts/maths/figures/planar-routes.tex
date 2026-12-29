@@ -1,0 +1,31 @@
+% Different routes from p to q in the plane; the straight one is the shortest.
+\documentclass[tikz, border=6pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc}
+
+\definecolor{lav}{RGB}{178, 176, 222}      % curves
+\definecolor{lavDeep}{RGB}{84, 78, 168}    % the curve that matters
+
+\begin{document}
+\begin{tikzpicture}[
+    route/.style={lav, line width=1.5pt, line cap=round, line join=round}
+]
+\coordinate (p) at (0, 0);
+\coordinate (q) at (7, 0.9);
+
+% curved routes
+\draw[route] (p) .. controls (1.3, 2.9) and (5.0, 3.6) .. (q);
+\draw[route] (p) .. controls (2.0, -2.6) and (6.4, -2.5) .. (q);
+\draw[route] (p) .. controls (1.6, -1.0) and (4.6, -1.6) .. (4.6, -0.45)
+                 .. controls (4.6, 0.35) and (3.3, 0.1) .. (3.6, -0.6)
+                 .. controls (4.0, -1.5) and (6.0, -0.7) .. (q);
+% wavy route: sine wave riding on a shallow arc
+\draw[route] plot[domain=0:1, samples=140, smooth, variable=\t]
+    ({7*\t}, {0.9*\t + 1.05*sin(180*\t) + 0.3*sin(180*\t)*sin(2160*\t)});
+% straight route
+\draw[lavDeep, line width=2.2pt] (p) -- (q);
+
+\fill (p) circle (2.6pt) node[left=4pt]  {$p$};
+\fill (q) circle (2.6pt) node[right=4pt] {$q$};
+\end{tikzpicture}
+\end{document}

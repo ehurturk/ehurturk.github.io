@@ -51,7 +51,7 @@ export default {
       description: "Start of the NVMe series. Walkthrough of implementing a really simple page allocator."
     },
     "maths/differentiable-geometry": {
-      title: "Differentiable Geometry",
+      title: "Manifolds - Differentiable Geometry",
       date: "2026-11-21",
     },
     "graphics/path-replay-backpropagation": {
@@ -75,6 +75,15 @@ export default {
     "graphics/ray-tracing-vs-path-tracing": {
       title: "Ray Tracing vs Path Tracing",
       date: "2026-12-21",
+    },
+    "maths/geodesics-on-smooth-surfaces": {
+      title: "Geodesics on Smooth Surfaces - Discrete Differential Geometry",
+      date: "2026-12-29",
+    },
+    "maths/geodesics-in-discrete-surfaces": {
+      title: "Geodesics in Discrete Surfaces - Discrete Differential Geometry",
+      date: "2026-12-29",
+      draft: true,
     },
   },
 };

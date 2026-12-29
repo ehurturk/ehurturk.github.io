@@ -1,0 +1,40 @@
+% A curve gamma : [0,1] -> R^2 of length L from p to q. Equally spaced t do not land equally spaced.
+\documentclass[tikz, border=6pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc}
+
+\definecolor{lav}{RGB}{178, 176, 222}      % curves
+\definecolor{lavDeep}{RGB}{84, 78, 168}    % the curve that matters
+
+\begin{document}
+\begin{tikzpicture}
+% the curve
+\draw[lav, line width=2pt, line cap=round]
+    (0, 4.725) .. controls (1.1, 4.412) and (2.1, 4.287) .. (2.663, 3.475)
+               .. controls (3.225, 2.663) and (3.038, 1.663) .. (3.475, 0.85)
+               .. controls (3.85, 0.163) and (4.475, -0.025) .. (4.787, 0)
+               .. controls (5.725, 0.062) and (6.1, 1.163) .. (5.787, 2.475);
+% images of the equally spaced t
+\foreach \x/\y in {0.00/4.72,0.11/4.70,0.32/4.64,0.61/4.56,1.00/4.46,1.44/4.32,1.93/4.11,2.40/3.78,2.78/3.29,3.01/2.69,3.14/2.03,3.28/1.36,3.55/0.73,4.01/0.25,4.61/0.01,5.21/0.12,5.63/0.51,5.83/0.99,5.89/1.45,5.89/1.84,5.85/2.15,5.81/2.37,5.79/2.48}
+    \fill (\x, \y) circle (1.5pt);
+\fill (0, 4.725) circle (2.6pt) node[above left=1pt] {$p$};
+\fill (5.787, 2.475) circle (2.6pt) node[above=4pt] {$q$};
+
+% its length, as a dimension line running alongside
+\draw[{Bar[width=2.4mm]}-{Bar[width=2.4mm]}, black!55, line width=0.5pt]
+    plot[smooth] coordinates {(-0.11,4.32) (0.23,4.23) (0.57,4.14) (0.89,4.05) (1.21,3.96) (1.51,3.84) (1.78,3.71) (2.02,3.56) (2.21,3.37) (2.37,3.15) (2.50,2.89) (2.59,2.61) (2.66,2.30) (2.72,1.97) (2.79,1.62) (2.87,1.24) (3.00,0.86) (3.20,0.49) (3.47,0.15) (3.81,-0.13) (4.21,-0.33) (4.67,-0.42) (5.16,-0.36) (5.60,-0.14) (5.93,0.21) (6.14,0.60) (6.26,1.01) (6.31,1.41) (6.31,1.81) (6.27,2.20) (6.20,2.57)};
+\node[fill=white, inner sep=2.5pt] at (2.86, 1.75) {$L$};
+
+% the interval [0,1]
+\begin{scope}[shift={(3.5, 4.6)}]
+    \draw[-{Stealth[length=2.6mm, width=2mm]}, line width=0.6pt] (-0.2, 0) -- (3.2, 0) node[right] {$t$};
+    \foreach \i in {0, ..., 22} \fill ({2.6*\i/22}, 0) circle (1.2pt);
+    \foreach \x/\l in {0/0, 2.6/1} {
+        \draw[line width=0.6pt] (\x, 0.15) -- (\x, -0.15);
+        \node[below=4pt] at (\x, 0) {$\l$};
+    }
+\end{scope}
+\draw[-{Stealth[length=3.2mm, width=2.4mm]}, line width=0.9pt]
+    (4.85, 4.2) .. controls (4.7, 3.6) and (4.4, 3.2) .. (3.95, 2.75) node[pos=0.55, right=5pt] {$\gamma$};
+\end{tikzpicture}
+\end{document}

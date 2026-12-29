@@ -1,0 +1,80 @@
+% A curve gamma on a surface M with its frame: tangent T, surface normal N, binormal B = T x N.
+\documentclass[tikz, border=6pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc}
+
+\definecolor{lav}{RGB}{178, 176, 222}      % curves
+\definecolor{lavDeep}{RGB}{84, 78, 168}    % the curve that matters
+
+% The surface is the graph z = h(x, y), seen under an orthographic projection.
+\tikzset{declare function={
+    h(\x,\y)  = 0.76*cos(52*\x + 12)*cos(44*\y);
+    hx(\x,\y) = -0.76*0.9076*sin(52*\x + 12)*cos(44*\y);   % dh/dx (52 deg = 0.9076 rad)
+    hy(\x,\y) = -0.76*0.7679*cos(52*\x + 12)*sin(44*\y);   % dh/dy (44 deg = 0.7679 rad)
+    sx(\x,\y,\z) = 1.75*(0.940*\x - 0.342*\y);
+    sy(\x,\y,\z) = 1.75*(0.530*(0.342*\x + 0.940*\y) + 0.848*\z);
+}}
+\begin{document}
+\begin{tikzpicture}[
+    vec/.style={-{Stealth[length=3.2mm, width=2.4mm]}, line width=1.2pt, line cap=round}
+]
+% shaded surface patch, back to front
+\foreach \j in {9, 8, ..., 0} {
+    \foreach \i in {0, ..., 15} {
+        \pgfmathsetmacro{\xa}{-2.1 + 0.275*\i} \pgfmathsetmacro{\xb}{\xa + 0.275}
+        \pgfmathsetmacro{\ya}{-1.4 + 0.28*\j} \pgfmathsetmacro{\yb}{\ya + 0.28}
+        \pgfmathsetmacro{\gx}{hx(\xa + 0.14, \ya + 0.14)}
+        \pgfmathsetmacro{\gy}{hy(\xa + 0.14, \ya + 0.14)}
+        \pgfmathsetmacro{\lit}{(0.45*\gx - 0.15*\gy + 0.88)/sqrt(1 + \gx*\gx + \gy*\gy)}
+        \pgfmathsetmacro{\shade}{min(46, max(3, 52*(1.02 - \lit)))}
+        \filldraw[gray!\shade, line width=0.3pt, line join=round]
+            ({sx(\xa,\ya,0)}, {sy(\xa,\ya,h(\xa,\ya))}) --
+            ({sx(\xb,\ya,0)}, {sy(\xb,\ya,h(\xb,\ya))}) --
+            ({sx(\xb,\yb,0)}, {sy(\xb,\yb,h(\xb,\yb))}) --
+            ({sx(\xa,\yb,0)}, {sy(\xa,\yb,h(\xa,\yb))}) -- cycle;
+    }
+}
+\draw[line width=0.8pt, line join=round]
+    plot[domain=-2.1:2.3, samples=45, variable=\u] ({sx(\u,-1.4,0)}, {sy(\u,-1.4,h(\u,-1.4))}) --
+    plot[domain=-1.4:1.4, samples=30, variable=\u] ({sx(2.3,\u,0)}, {sy(2.3,\u,h(2.3,\u))}) --
+    plot[domain=2.3:-2.1, samples=45, variable=\u] ({sx(\u,1.4,0)}, {sy(\u,1.4,h(\u,1.4))}) --
+    plot[domain=1.4:-1.4, samples=30, variable=\u] ({sx(-2.1,\u,0)}, {sy(-2.1,\u,h(-2.1,\u))}) -- cycle;
+
+% gamma: (x, y) = (u, 0.55 sin(60 u)), lifted to the surface
+\draw[lavDeep, line width=2.2pt, line cap=round]
+    plot[domain=-1.8:2.0, samples=70, smooth, variable=\u]
+    ({sx(\u, 0.55*sin(60*\u), 0)}, {sy(\u, 0.55*sin(60*\u), h(\u, 0.55*sin(60*\u)))});
+
+% frame at u = \u0
+\def\uo{0.15}
+\pgfmathsetmacro{\yo}{0.55*sin(60*\uo)}
+\pgfmathsetmacro{\gx}{hx(\uo,\yo)} \pgfmathsetmacro{\gy}{hy(\uo,\yo)}
+\pgfmathsetmacro{\zo}{h(\uo,\yo)}
+\pgfmathsetmacro{\dy}{0.55*1.0472*cos(60*\uo)}
+\pgfmathsetmacro{\dz}{\gx + \gy*\dy}
+\pgfmathsetmacro{\lt}{sqrt(1 + \dy*\dy + \dz*\dz)}
+\pgfmathsetmacro{\Tx}{1/\lt} \pgfmathsetmacro{\Ty}{\dy/\lt} \pgfmathsetmacro{\Tz}{\dz/\lt}
+\pgfmathsetmacro{\ln}{sqrt(1 + \gx*\gx + \gy*\gy)}
+\pgfmathsetmacro{\Nx}{-\gx/\ln} \pgfmathsetmacro{\Ny}{-\gy/\ln} \pgfmathsetmacro{\Nz}{1/\ln}
+\pgfmathsetmacro{\Bx}{\Ty*\Nz - \Tz*\Ny}
+\pgfmathsetmacro{\By}{\Tz*\Nx - \Tx*\Nz}
+\pgfmathsetmacro{\Bz}{\Tx*\Ny - \Ty*\Nx}
+\coordinate (o) at ({sx(\uo,\yo,0)}, {sy(\uo,\yo,\zo)});
+\coordinate (T) at ({1.15*sx(\Tx,\Ty,0)}, {1.15*sy(\Tx,\Ty,\Tz)});
+\coordinate (N) at ({1.15*sx(\Nx,\Ny,0)}, {1.15*sy(\Nx,\Ny,\Nz)});
+\coordinate (B) at ({1.15*sx(\Bx,\By,0)}, {1.15*sy(\Bx,\By,\Bz)});
+
+% tangent plane, spanned by T and B
+\filldraw[fill=white, fill opacity=0.45, draw=black!50, line width=0.4pt]
+    ($(o) + 0.62*(T) + 0.62*(B)$) -- ($(o) + 0.62*(T) - 0.62*(B)$) --
+    ($(o) - 0.62*(T) - 0.62*(B)$) -- ($(o) - 0.62*(T) + 0.62*(B)$) -- cycle;
+
+\draw[vec] (o) -- ($(o) + (T)$) node[right=1pt] {$T$};
+\draw[vec] (o) -- ($(o) + (N)$) node[above=1pt] {$N$};
+\draw[vec] (o) -- ($(o) + (B)$) node[below=1pt] {$B$};
+\fill (o) circle (2.4pt);
+
+\node[lavDeep] at ({sx(-1.35,-0.54,0) - 0.35}, {sy(-1.35,-0.54,h(-1.35,-0.54)) + 0.38}) {$\gamma(s)$};
+\node at ({sx(1.75,-1.0,0)}, {sy(1.75,-1.0,h(1.75,-1.0))}) {$M$};
+\end{tikzpicture}
+\end{document}

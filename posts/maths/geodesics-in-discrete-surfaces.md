@@ -1,0 +1,1 @@
+Through [[Geodesics on Smooth Surfaces - Discrete Differential Geometry]], we have established that on smooth surfaces, locally shortest and straightest curves are equivalent. However, does this equivalence continue to hold when we discretize our surface into a triangle mesh?

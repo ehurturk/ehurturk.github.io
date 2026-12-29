@@ -1,0 +1,30 @@
+% A straight line gamma(s): constant angle (no curvature), constant velocity (no acceleration).
+\documentclass[tikz, border=6pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc}
+
+\definecolor{lav}{RGB}{178, 176, 222}      % angle wedges
+\definecolor{lavDeep}{RGB}{84, 78, 168}    % the curve
+
+\begin{document}
+\begin{tikzpicture}
+\def\ang{54}   % direction of the line
+\def\r{1.35}   % wedge radius
+\foreach \d in {0.5, 2.6, 4.7} {
+    \begin{scope}[shift={(\ang:\d)}]
+        \fill[lav!55] (0, 0) -- (\r, 0) arc[start angle=0, end angle=\ang, radius=\r] -- cycle;
+        \draw[line width=0.9pt] (\r, 0) arc[start angle=0, end angle=\ang, radius=\r];
+        \draw[dashed, line width=0.8pt] (0, 0) -- (\r + 0.35, 0);
+        \node at (\ang/2:0.62*\r) {$\theta$};
+        % velocity, the same everywhere
+        \draw[-{Stealth[length=3.2mm, width=2.4mm]}, line width=1pt]
+            ($(\ang:0.1) + (\ang+90:0.38)$) -- ($(\ang:1.4) + (\ang+90:0.38)$)
+            node[midway, above left=0pt] {$\dot{\gamma}$};
+    \end{scope}
+}
+\draw[lavDeep, line width=2.6pt, line cap=round] (0, 0) -- (\ang:7.3) node[above=2pt] {$\gamma(s)$};
+
+\node at (0.35, 4.6) {$\ddot{\gamma} = 0$};
+\node at (4.1, 1.3) {$\frac{d}{ds}\theta = 0$};
+\end{tikzpicture}
+\end{document}

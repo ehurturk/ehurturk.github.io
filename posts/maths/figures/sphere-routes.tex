@@ -1,0 +1,57 @@
+% Three routes from p to q on the unit sphere: the short arc, the long arc, a wavy path.
+\documentclass[tikz, border=6pt]{standalone}
+\usepackage{amsmath, amssymb}
+\usetikzlibrary{arrows.meta, calc}
+
+\definecolor{lav}{RGB}{178, 176, 222}      % curves
+\definecolor{lavDeep}{RGB}{84, 78, 168}    % the curve that matters
+
+% Soft sphere shading, lit from the upper left
+\pgfdeclareradialshading{ball3}{\pgfpoint{-9bp}{11bp}}{%
+    color(0bp)=(white);
+    color(14bp)=(gray!4);
+    color(28bp)=(gray!14);
+    color(38bp)=(gray!30);
+    color(50bp)=(gray!42)
+}
+
+% Great circle through p and q in view coordinates (x right, y up):
+%   point(a) = cos(a) p + sin(a) e,  p at a = 0, q at a = 103.1, n is the axis.
+% The circle passes behind the sphere at a = -39.2 and a = 140.8.
+\def\px{-0.800} \def\py{0.220}
+\def\ex{0.594}  \def\ey{0.421}
+\def\nx{-0.084} \def\ny{0.880}
+\def\qx{0.760}  \def\qy{0.360}
+
+\begin{document}
+\begin{tikzpicture}[
+    route/.style={lavDeep, line width=2pt, line cap=round},
+    hidden/.style={lavDeep!65, line width=1.3pt, dashed}
+]
+\def\R{1.9}
+\foreach \k in {0, 1, 2} {
+    \begin{scope}[shift={(4.7*\k, 0)}]
+        \path (-\R-0.08, -\R-0.08) rectangle (\R+0.08, \R+0.08);
+        \shade[shading=ball3] (0, 0) circle (\R);
+        \draw[line width=0.8pt] (0, 0) circle (\R);
+        \ifnum\k=0
+            \draw[route] plot[domain=0:103.1, samples=50, smooth, variable=\a] ({\R*(cos(\a)*\px + sin(\a)*\ex)}, {\R*(cos(\a)*\py + sin(\a)*\ey)});
+        \fi
+        \ifnum\k=1
+            % the rest of the same great circle, dashed where it is behind
+            \draw[hidden] plot[domain=140.8:320.8, samples=60, smooth, variable=\a] ({\R*(cos(\a)*\px + sin(\a)*\ex)}, {\R*(cos(\a)*\py + sin(\a)*\ey)});
+            \draw[route]  plot[domain=103.1:140.8, samples=25, smooth, variable=\a] ({\R*(cos(\a)*\px + sin(\a)*\ex)}, {\R*(cos(\a)*\py + sin(\a)*\ey)});
+            \draw[route]  plot[domain=-39.2:0, samples=25, smooth, variable=\a] ({\R*(cos(\a)*\px + sin(\a)*\ex)}, {\R*(cos(\a)*\py + sin(\a)*\ey)});
+        \fi
+        \ifnum\k=2
+            % latitude b oscillates about the great circle: cos(b) point(a) + sin(b) n
+            \draw[route] plot[domain=0:103.1, samples=140, smooth, variable=\a]
+                ({\R*(cos(13*sin(10.475*\a))*(cos(\a)*\px + sin(\a)*\ex) + sin(13*sin(10.475*\a))*\nx)},
+                 {\R*(cos(13*sin(10.475*\a))*(cos(\a)*\py + sin(\a)*\ey) + sin(13*sin(10.475*\a))*\ny)});
+        \fi
+        \fill (\R*\px, \R*\py) circle (2.4pt) node[below=5pt] {$p$};
+        \fill (\R*\qx, \R*\qy) circle (2.4pt) node[below=5pt] {$q$};
+    \end{scope}
+}
+\end{tikzpicture}
+\end{document}

@@ -1,5 +1,3 @@
-Everything is about rendering.
-
 ### Euclidean Geometry
 
 #### Euclidean Movement
@@ -15,99 +13,6 @@ Types of Euclidean movement:
 2. Translation: moves every point $A$ by the same amount in a given direction
 3. Rotation: circular movement of any point $A$ around a center
 4. Scaling: scaling of a point $A$ from the center
-### Physically Based Rendering
-
-Idea of rendering: work out how much light reaches the camera through each pixel, as light rays bounces through the objects (meshes) in the scene.
-
-There are different rendering techniques.
-
-**todo**: explain the very basic rendering mode
-
-PBR simulates how light really behaves and it rests on the rendering equation. The rendering equation says that the light leaving a point $x$ in direction $\omega_{o}$ is:
-$$
-L_{o}(x, \omega_{o}) = L_{e}(x, \omega_{o}) + \int_{\Omega}f_{r}(x, \omega_{i}, \omega_{o})L_{i}(x, \omega_{i})\cos \theta_{i} \ dw_{i}
-$$
-Essentially, it is the light the point emits itself plus the light arriving from every direction in the hemisphere above it, weighted by the material:
-- $f_r$ is the BRDF (Bidirectional Reflectance Distribution Function): this function defines how light is reflected off an opaque surface based on incoming light and outgoing viewing directions
-- $\cos (\theta_{i})$ is the light hitting the surface at an angle
-
-Important part is the $L_i$ component. $L_i$ is the light arriving at point $x$, so it is itself the light leaving some other surface. Therefore, it can also be represented with the rendering equation. Therefore, the equation is recursive.
-
-All the OpenGL/Vulkan renderings of PBR is a real time approximation of the rendering equation. Metallic and roughness are parameters of a microfacet BRDF, which models the surface as tiny mirrors whose orientations are more or less scattered depending on roughness.
-- Irradience map: hemisphere integral over the environmental lightning, precomputed so the shader can just look it up (ignores light bouncing between objects)
-
-There are some offline renderers which solve the full iterative equation using Monte Carlo path tracing:
-- Shoot a ray from the camera
-- At each surface it hits, pick a random direction and bounce until light is reached
-This chain of bounces creates a light path.
-- Averaging this path over lots of random paths per pixel estimates the integral.
-
-### Differentiable PBR
-
-The renderer could be modeled as a function of scene parameters:
-$$
-\mathrm{image} = R(\theta)
-$$
-$\theta$ is every parameter of the scene, such as:
-- vertex positions
-- texture colours
-- roughness values
-- light intensities
-- camera pose, etc.
-
-Differentiable rendering means we can also compute:
-$$
-\frac{\partial \mathrm{image}}{\partial \theta}
-$$
-This differential tells us how each pixel would change if we nudged every parameter.
-
-For PBR approximations, getting this differential is hard because $R$ is a Monte Carlo estimate of a recursive integral.
-- $R$ is also discontinuous at object edges, where a tiny move can flip a pixel from showing one object to showing another
-
-### Inverse Problems
-Ordinary rendering is:
-$$
-\mathrm{Scene} \to \mathrm{\mathrm{Im}age}
-$$
-This is called the forward problem. There is also the inverse problem, which is:
-$$
-\mathrm{Image} \to \mathrm{Scene}
-$$
-This is particularly important for:
-- Recovering an object's 3D shape and material from a few photos of it
-- Reconstructing smoke or tissue density from measurements (tomography)
-
-This is because in real world images are what we can measure and scene is what we actually want to know.
-
-### Objective Function
-We can define a loss function to measure how wrong the current guess is as:
-$$
-\mathcal{L}(\theta) = || R(\theta) - I_{\mathrm{target}}||^2
-$$
-We can then run a gradient descent on $\theta$:
-- render
-- compare with target photo to get loss
-- compute the gradient
-- update the parameters
-
-This is the exact optimization loop from ML. The model here is a physics simulator instead of a neural net.
-
-We might have millions of parameters (such as every texel and vertex) but only 1 scalar loss.
-- Reverse autodifferentiation gives the gradient with every $\theta_{j}$ in a single backward pass.
-- Forward autodifferentiation would need one pass per $\theta_{j}$.
-
-**Problem with reverse mode autodiff:**
-- Reverse mode autodiff requires every intermediate value of the forward pass stored
-- Path tracer computes billions of ray bounces 
-- Storing all of them would run out of memory
-- **Paper: Path Replay Backpropagation**:
-	- Regenerates each path by re-tracing it with the same random numbers instead of storing it
-	- With this way, backpropagation costs constant memory and linear time in path length
-
-### Geodesics
-
-A geodesic is a curve representing in some sense the locally shortest path between two points in a Riemannian manifold.
-- Generalizationof the notion of a straight line
 
 ### Differentiable Geometry
 #### Manifolds
@@ -180,4 +85,3 @@ $$
 which are the columns of the Jacobian $J = [f_u, f_v]$. Thus a tangent vector with coordinates $(a,b)$ in parameter space is the 3D vector $J \lparen \matrix{a \\ b} \rparen$ . Therefore, the Jacobian $J$ acts as the basis transformation map $J :  \mathbb{R}^{2 \times 1} \to \mathbb{R}^{3 \times 1}$, from parameter to 3D space.
 
 <div class="ifig" data-fig="tangent-space"></div>
-

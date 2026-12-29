@@ -1517,6 +1517,203 @@
     draw();
   }
 
+  // ------------------------------------------------------------- geodesics
+  const LAV = "var(--lav)", LAVD = "var(--lav-deep)";
+  const cubic = (b, t) => [0, 1].map((k) => (1 - t) ** 3 * b[0][k] + 3 * t * (1 - t) ** 2 * b[1][k] + 3 * t * t * (1 - t) * b[2][k] + t ** 3 * b[3][k]);
+  // Arc-length lookup on a polyline (any dimension): at(s) for s in [0, 1].
+  function byLength(pts) {
+    const acc = [0];
+    for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(...pts[i].map((v, k) => v - pts[i - 1][k])));
+    const total = acc[acc.length - 1];
+    return {
+      total,
+      at(s) {
+        const t = clamp(s, 0, 1) * total;
+        let lo = 0, hi = acc.length - 1;
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          if (acc[mid] <= t) lo = mid;
+          else hi = mid;
+        }
+        const u = (t - acc[lo]) / (acc[hi] - acc[lo] || 1);
+        return pts[lo].map((v, k) => v + u * (pts[hi][k] - v));
+      },
+    };
+  }
+
+  // Speed function c(t) next to the curve it parameterises. The slider blends
+  // an ease-in/ease-out c into the straight line of slope L.
+  function speedFunction(host) {
+    const W = 640, H = 300, N = 22;
+    const fig = figure(host, { width: W, height: H });
+    const svg = fig.svg;
+    const st = { s: 0 };
+    const ease = (t) => t ** 3 * (10 - 15 * t + 6 * t * t);
+    const c = (t) => st.s * t + (1 - st.s) * ease(t); // in units of L
+
+    // left: the graph of c
+    const x0 = 48, y0 = 40, w = 220, h = 210, X = (t) => x0 + w * t, Y = (v) => y0 + h * (1 - v);
+    const guides = el("path", { fill: "none", "stroke-width": 0.6, style: `stroke:${FG}`, opacity: 0.22 }, svg);
+    el("path", { d: `M${x0},${y0 - 12}V${Y(0)}H${x0 + w + 14}M${x0 - 6},${Y(1)}h12M${X(1)},${Y(0) - 6}v12`, fill: "none", "stroke-width": 1.1, style: `stroke:${FG}` }, svg);
+    const graph = el("path", { fill: "none", "stroke-width": 3, "stroke-linecap": "round", style: `stroke:${LAV}` }, svg);
+    fig.label("c(t)").at(x0, y0 - 26);
+    fig.label("t").at(X(1) + 26, Y(0));
+    fig.label("0").at(X(0), Y(0) + 18);
+    fig.label("1").at(X(1), Y(0) + 18);
+    fig.label("0").at(x0 - 16, Y(0));
+    fig.label("L").at(x0 - 18, Y(1));
+
+    // right: the curve
+    const k = 0.58, at = ([x, y]) => [336 + k * (x - 42), 26 + k * (y - 5)];
+    const seg = [[[42, 25], [130, 50], [210, 60], [255, 125]], [[255, 125], [300, 190], [285, 270], [320, 335]], [[320, 335], [350, 390], [400, 405], [425, 403]], [[425, 403], [500, 398], [530, 310], [505, 205]]];
+    const pts = seg.flatMap((b) => Array.from({ length: 101 }, (_, i) => at(cubic(b, i / 100))));
+    const curve = byLength(pts);
+    el("path", { d: pathOf(pts), fill: "none", "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round", style: `stroke:${LAV}` }, svg);
+    fig.label("p").at(pts[0][0] - 6, pts[0][1] - 14);
+    fig.label("q").at(pts.at(-1)[0] + 14, pts.at(-1)[1] - 6);
+
+    // the interval [0, 1] and the arrow of gamma
+    const ix = 488, iw = 112, iy = 32;
+    arrow(svg, FG, 1, 9, 3.4).set(ix - 8, iy, ix + iw + 24, iy);
+    el("path", { d: `M${ix},${iy - 7}v14M${ix + iw},${iy - 7}v14`, "stroke-width": 1.1, style: `stroke:${FG}` }, svg);
+    fig.label("0").at(ix, iy + 19);
+    fig.label("1").at(ix + iw, iy + 19);
+    fig.label("t").at(ix + iw + 34, iy);
+    el("path", { d: "M545,54Q540,88 517,112L513.5,108.5Q537,84 545,54Z", style: `fill:${FG}` }, svg);
+    el("path", { d: "M506,121L511.5,103.5L514.8,110.6L522,113.8Z", style: `fill:${FG}` }, svg);
+    fig.label("\\gamma").at(551, 96);
+
+    const dot = (r) => el("circle", { r, style: `fill:${FG}` }, svg);
+    const put = (e, [x, y]) => (e.setAttribute("cx", x), e.setAttribute("cy", y));
+    const ts = Array.from({ length: N + 1 }, (_, i) => i / N);
+    ts.forEach((t) => (put(dot(1.9), [ix + iw * t, iy]), put(dot(1.9), [X(t), Y(0)])));
+    const onAxis = ts.map(() => dot(1.9)), onCurve = ts.map(() => dot(2.8));
+
+    function draw() {
+      graph.setAttribute("d", pathOf(Array.from({ length: 121 }, (_, i) => [X(i / 120), Y(c(i / 120))])));
+      guides.setAttribute("d", ts.slice(1).map((t) => `M${X(t)},${Y(0)}V${Y(c(t))}H${x0}`).join(""));
+      ts.forEach((t, i) => (put(onAxis[i], [x0, Y(c(t))]), put(onCurve[i], curve.at(c(t)))));
+    }
+    fig.slider({ label: "\\text{smoothness}", min: 0, max: 1, value: st.s, show: () => "", onInput: (v) => ((st.s = v), draw()) });
+    draw();
+  }
+
+  // A family of curves from p to q on a curved surface, bent sideways away from
+  // the geodesic. Arrows are the tangential part of the curvature, kappa_g B.
+  // Length, energy and geodesic curvature all bottom out at the same curve.
+  function shortestStraightest(host) {
+    const W = 640, H = 330, BEND = 0.85;
+    const fig = figure(host, { width: W, height: H });
+    const svg = fig.svg;
+    const st = { e: 0.6 };
+
+    // surface z = h(x, y) and its derivatives
+    const A = 0.62, a = 0.85, b = 0.8, x1 = 0.15;
+    const hz = (x, y) => A * Math.cos(a * (x + x1)) * Math.cos(b * y);
+    const hx = (x, y) => -A * a * Math.sin(a * (x + x1)) * Math.cos(b * y);
+    const hy = (x, y) => -A * b * Math.cos(a * (x + x1)) * Math.sin(b * y);
+    const hxy = (x, y) => A * a * b * Math.sin(a * (x + x1)) * Math.sin(b * y);
+    const lift = ([x, y]) => [x, y, hz(x, y)];
+    const yaw = 14 * DEG, tilt = 46 * DEG, S = 92, O = [206, 190];
+    const view = ([x, y, z]) => {
+      const u = x * Math.cos(yaw) - y * Math.sin(yaw), v = x * Math.sin(yaw) + y * Math.cos(yaw);
+      return [O[0] + S * u, O[1] - S * (v * Math.sin(tilt) + z * Math.cos(tilt))];
+    };
+
+    // shaded patch, back to front
+    const X0 = -1.9, X1 = 1.9, Y0 = -1.45, Y1 = 1.45, nx = 30, ny = 22;
+    const sx = (i) => X0 + ((X1 - X0) * i) / nx, sy = (j) => Y0 + ((Y1 - Y0) * j) / ny;
+    for (let j = ny - 1; j >= 0; j--)
+      for (let i = 0; i < nx; i++) {
+        const gx = hx(sx(i + 0.5), sy(j + 0.5)), gy = hy(sx(i + 0.5), sy(j + 0.5));
+        const lit = (0.45 * gx - 0.15 * gy + 0.88) / Math.hypot(gx, gy, 1);
+        const col = `color-mix(in srgb, var(--fg) ${clamp(3 + 34 * (1 - lit), 2, 30).toFixed(1)}%, var(--bg))`;
+        el("path", { d: pathOf([[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([m, n]) => view(lift([sx(m), sy(n)])))) + "Z", "stroke-width": 0.7, style: `fill:${col};stroke:${col}` }, svg);
+      }
+    const rim = [];
+    for (let i = 0; i < nx; i++) rim.push([sx(i), Y0]);
+    for (let j = 0; j < ny; j++) rim.push([X1, sy(j)]);
+    for (let i = nx; i > 0; i--) rim.push([sx(i), Y1]);
+    for (let j = ny; j > 0; j--) rim.push([X0, sy(j)]);
+    el("path", { d: pathOf(rim.map((r) => view(lift(r)))) + "Z", fill: "none", "stroke-width": 1.2, "stroke-linejoin": "round", style: `stroke:${FG}` }, svg);
+
+    // geodesic from P to Q: shoot, then correct the initial velocity by Newton
+    const P = [-1.4, -0.45], Q = [1.4, -0.2], n = 240;
+    const acc = ([x, y, u, v]) => {
+      const gx = hx(x, y), gy = hy(x, y), hh = hz(x, y);
+      const k = (-a * a * hh * u * u + 2 * hxy(x, y) * u * v - b * b * hh * v * v) / (1 + gx * gx + gy * gy);
+      return [u, v, -gx * k, -gy * k];
+    };
+    const shoot = (v0) => {
+      let s = [...P, ...v0];
+      const out = [P], d = 1 / n, plus = (p, q, m) => p.map((z, i) => z + m * q[i]);
+      for (let i = 0; i < n; i++) {
+        const k1 = acc(s), k2 = acc(plus(s, k1, d / 2)), k3 = acc(plus(s, k2, d / 2)), k4 = acc(plus(s, k3, d));
+        s = s.map((z, j) => z + (d / 6) * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+        out.push([s[0], s[1]]);
+      }
+      return out;
+    };
+    let v0 = [Q[0] - P[0], Q[1] - P[1]];
+    for (let it = 0; it < 12; it++) {
+      const miss = (v) => shoot(v)[n].map((z, i) => z - Q[i]), d = 1e-4;
+      const m = miss(v0), m1 = miss([v0[0] + d, v0[1]]), m2 = miss([v0[0], v0[1] + d]);
+      const j = [(m1[0] - m[0]) / d, (m2[0] - m[0]) / d, (m1[1] - m[1]) / d, (m2[1] - m[1]) / d], det = j[0] * j[3] - j[1] * j[2];
+      v0 = [v0[0] - (j[3] * m[0] - j[1] * m[1]) / det, v0[1] - (j[0] * m[1] - j[2] * m[0]) / det];
+    }
+    const geo = shoot(v0);
+
+    // the curve bent by e, at constant speed, with its geodesic curvature vectors
+    function bent(e) {
+      const flat = geo.map(([x, y], i) => [x, y + e * Math.sin((Math.PI * i) / n)]);
+      const c = byLength(flat.map(lift)), m = 80, ds = c.total / m;
+      const pts = Array.from({ length: m + 1 }, (_, i) => lift(c.at(i / m)));
+      const kg = pts.map((p, i) => {
+        if (i === 0 || i === m) return [0, 0, 0];
+        const k = p.map((z, d) => (pts[i - 1][d] - 2 * z + pts[i + 1][d]) / (ds * ds));
+        const N = [-hx(p[0], p[1]), -hy(p[0], p[1]), 1], kn = (k[0] * N[0] + k[1] * N[1] + k[2]) / (N[0] ** 2 + N[1] ** 2 + 1);
+        return k.map((z, d) => z - kn * N[d]);
+      });
+      return { pts, kg, L: c.total, E: c.total ** 2, K: kg.reduce((s, k) => s + (k[0] ** 2 + k[1] ** 2 + k[2] ** 2) * ds, 0) };
+    }
+
+    el("path", { d: pathOf(geo.map((p) => view(lift(p)))), fill: "none", "stroke-width": 1.4, "stroke-dasharray": "4 4", style: `stroke:${LAVD}` }, svg);
+    const path = el("path", { fill: "none", "stroke-width": 3.4, "stroke-linecap": "round", "stroke-linejoin": "round", style: `stroke:${LAVD}` }, svg);
+    const at = [10, 20, 30, 40, 50, 60, 70], arrows = at.map(() => arrow(svg, FG, 1.3, 8, 3.2));
+    for (const [r, name, dx] of [[P, "p", -13], [Q, "q", 13]]) {
+      const [x, y] = view(lift(r));
+      el("circle", { cx: x, cy: y, r: 4, style: `fill:${FG}` }, svg);
+      fig.label(name).at(x + dx, y + 8);
+    }
+    const [mx, my] = view(lift([1.6, -1.2]));
+    fig.label("M").at(mx, my);
+
+    // three small plots sharing the bend axis
+    const px = 462, pw = 150, ph = 62, fam = Array.from({ length: 61 }, (_, i) => -BEND + (2 * BEND * i) / 60).map((e) => [e, bent(e)]);
+    const U = (e) => px + pw * (0.5 + e / (2 * BEND));
+    el("path", { d: `M${U(0)},22V306`, "stroke-width": 1, "stroke-dasharray": "2 4", style: `stroke:${FG}`, opacity: 0.5 }, svg);
+    const plots = [["L", "L"], ["E", "E_D"], ["K", "\\int\\!\\kappa_g^2"]].map(([key, name], r) => {
+      const base = 92 + r * 104, vs = fam.map(([, f]) => f[key]), lo = Math.min(...vs), hi = Math.max(...vs);
+      const V = (v) => base - 9 - ((v - lo) / (hi - lo)) * (ph - 9);
+      el("path", { d: `M${px},${base - ph - 6}V${base}H${px + pw}`, fill: "none", "stroke-width": 1.1, style: `stroke:${FG}` }, svg);
+      el("path", { d: pathOf(fam.map(([e, f]) => [U(e), V(f[key])])), fill: "none", "stroke-width": 2.6, "stroke-linecap": "round", style: `stroke:${LAV}` }, svg);
+      fig.label(name).at(px - 26, base - ph / 2);
+      return { key, V, dot: el("circle", { r: 4, style: `fill:${LAVD}` }, svg) };
+    });
+
+    function draw() {
+      const f = bent(st.e);
+      path.setAttribute("d", pathOf(f.pts.map(view)));
+      at.forEach((i, j) => {
+        const p = f.pts[i], tip = p.map((z, d) => z + 0.5 * f.kg[i][d]);
+        arrows[j].set(...view(p), ...view(tip));
+      });
+      for (const p of plots) (p.dot.setAttribute("cx", U(st.e)), p.dot.setAttribute("cy", p.V(f[p.key])));
+    }
+    fig.slider({ label: "\\text{bend}", min: -BEND, max: BEND, value: st.e, show: () => "", onInput: (v) => ((st.e = Math.abs(v) < 0.03 ? 0 : v), draw()) });
+    draw();
+  }
+
   // ---------------------------------------------------------------- mount
   const FIGS = {
     brdf,
@@ -1532,6 +1729,8 @@
     "path-samples": pathSamples,
     "comb-graph": (h) => combGraph(h, false),
     "comb-adjoint": (h) => combGraph(h, true),
+    "speed-function": speedFunction,
+    "shortest-straightest": shortestStraightest,
   };
   if (typeof katex === "undefined") return;
   for (const node of document.querySelectorAll(".ifig[data-fig], figure.tikz[data-fig]")) {
@@ -1540,6 +1739,7 @@
     const host = document.createElement("div");
     host.className = "ifig";
     host.dataset.fig = node.dataset.fig;
+    if (node.classList.contains("ifig")) host.style.maxWidth = node.style.maxWidth;
     try {
       // Built off-DOM, so a failure leaves the static TikZ render in place.
       make(host);
