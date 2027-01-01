@@ -24,3 +24,27 @@ npm run build   # production build into dist/ (drafts excluded)
 The index page lists every post newest first, with section and tag filters (`/?section=maths`, `/?tag=…`).
 
 Pushing to `main` deploys via `.github/workflows/docs.yml`.
+
+
+
+## TODO Posts
+
+I want to write on the following:
+ - Discrete Differential Geometry series
+     - Pt 1 - Curves maybe?
+     - Pt 2 - Intrinsic vs Extrinsic properties?
+     - Pt 3 - Laplace-Beltrami Operator
+     - Pt 4 - Geodesics (Smooth + Discrete Surfaces)
+ - Applied Differential Geometry (Paper Explorations)
+     - Pt 1 - Heat Method & Vector Heat Method
+     - Pt 2 - Differentiability of Exp Map (Parallelised DSGs)
+     - Pt 3 - Locality-Aware Automatic Differentiation on the GPU for Mesh-Based Computations (https://arxiv.org/pdf/2509.00406)
+     - Pt 4 - Flow Matching (Generative Methods)
+ - Inverse Rendering
+     - Interesting techniques
+
+ - Numerical Stability & Convergence Analyses for Methods?
+    - https://people.csail.mit.edu/jsolomon/share/book/numerical_book.pdf
+ - Mathematical analysis of these domains
+
+
